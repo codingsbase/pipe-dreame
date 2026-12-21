@@ -1,4 +1,4 @@
-"""PHASE2 F2: station buttons, clear warning, consumable reset buttons, A8 sensors (mova_local/station.py).
+"""PHASE2 F2: station buttons, clear warning, consumable reset buttons, A8 sensors (pipe_dreame/station.py).
 
 Unit tests drive the real provider.Context over a fake robot; one test runs the provider through the seam end to
 end (test_seams harness). Fixtures are built by code; values are arbitrary.
@@ -13,10 +13,10 @@ from conftest import DID
 from test_cloud_api import ctrl, reply, run
 from test_seams import BASE, push, seam_ctx
 
-from mova_local import commands, discovery, entities, station
-from mova_local import tables as t
-from mova_local.provider import Context
-from mova_local.station import Station
+from pipe_dreame import commands, discovery, entities, station
+from pipe_dreame import tables as t
+from pipe_dreame.provider import Context
+from pipe_dreame.station import Station
 
 
 @pytest.fixture(autouse=True)
@@ -103,7 +103,7 @@ def test_reset_press_logs_counters_then_sends_once_per_60_s(caplog, monkeypatch)
     async def go():
         robot, provider, ctx = make({(9, 2): 40, (9, 1): 120})
         robot.values = {(9, 2): 37, (9, 1): 111}
-        with caplog.at_level(logging.INFO, logger="mova_local.station"):
+        with caplog.at_level(logging.INFO, logger="pipe_dreame.station"):
             await press(provider, ctx, "reset_main_brush")
         assert actions(robot) == [{"siid": 9, "aiid": 1, "in": []}]
         assert robot.reads[0] == [(9, 2), (9, 1)]  # a fresh read before the press
@@ -344,7 +344,7 @@ def test_sensor_edge_values():
 def test_reset_button_through_the_seam(tls_files, tmp_path):
     async def go():
         async with seam_ctx(tls_files, tmp_path, [Station(SimpleNamespace(firmware=None))]) as s:
-            config = f"homeassistant/button/mova_local_{DID}_shadow_reset_main_brush/config"
+            config = f"homeassistant/button/pipe_dreame_{DID}_shadow_reset_main_brush/config"
             await push(s.c, ((9, 2), 40))
             await s.ha.until(lambda: config in s.ha.retained)
             cfg = json.loads(s.ha.retained[config])
@@ -393,7 +393,7 @@ def test_self_clean_error_ack_writes_zero_only_on_an_error():
 
 def test_maintenance_skips_a_part_this_model_never_counted(tmp_path):
     """Issue #3: a P10 Pro Ultra reports the wheel counters as 0 % and 0 h without tracking the wheel."""
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     store = Store(tmp_path)
     base = {(9, 2): 80, (9, 1): 200}  # main brush fine
     robot = FakeRobot({**base, (30, 2): 0, (30, 1): 0})
@@ -420,7 +420,7 @@ def test_maintenance_without_a_store_remembers_in_memory():
 
 
 def test_a_failed_save_of_tracked_parts_is_retried(tmp_path, caplog):
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     store, calls = Store(tmp_path), []
     real = store.remember_tracked_parts
 
@@ -466,7 +466,7 @@ def test_part_sensors_for_counted_parts_only():
 
 
 def test_part_sensors_never_repeat_an_existing_entity():
-    from mova_local import discovery
+    from pipe_dreame import discovery
     taken = set(entities.INTS) | {"antiscalant"} | set(discovery.SENSORS)
     assert not {n for p in station.SENSOR_PARTS for n in station.SENSOR_NAMES[p]} & taken
     assert "scale_inhibitor" not in station.SENSOR_PARTS and "main_brush" not in station.SENSOR_PARTS

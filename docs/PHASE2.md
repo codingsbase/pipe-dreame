@@ -1,4 +1,4 @@
-# mova-local phase 2: all app features, built-in hub, guided setup (spec)
+# pipe-dreame phase 2: all app features, built-in hub, guided setup (spec)
 
 Status: design only. Base: main f16526e (add-on 0.1.9 + own xnet client merged). Already done at that base: the `rt_pull`/`xp2p_lib` paths are removed (C5 last row) and the home-capture replay fixture never entered main (H2 is done; its replay test was dropped).
 
@@ -7,7 +7,7 @@ Status: design only. Base: main f16526e (add-on 0.1.9 + own xnet client merged).
 Conventions and placeholders: `PROTOCOL.md` §0, `EXTRAS.md`, `ENTITIES.md` (`<DID>`, `<P>`, `<base>`, `<HA_IP>`, `<PK>`, `<DN>`, `<SECRET>`).
 
 Evidence tags:
-- `[T file:line]`: Tasshack dreame-vacuum v2.0.3 (MIT), path under `custom_components/dreame_vacuum/`. Line numbers come from `grep -n` on that tag. Ids (`siid.piid`, `siid/aiid`) are those of `mova_local/tables.py`, which was extracted from `dreame/types.py:1596-2021`.
+- `[T file:line]`: Tasshack dreame-vacuum v2.0.3 (MIT), path under `custom_components/dreame_vacuum/`. Line numbers come from `grep -n` on that tag. Ids (`siid.piid`, `siid/aiid`) are those of `pipe_dreame/tables.py`, which was extracted from `dreame/types.py:1596-2021`.
 - `[dump]`: the entity existed for this robot (fw 4.3.9) under Tasshack. `[dump!]`: existed but was unavailable when the dump was taken (CleanGenius was on; that is not "unsupported"). `[absent]`: Tasshack created no entity for this robot.
 - `[observed]`: in this repo's code, tests or live notes. `[inferred]`: reasoning of this spec. `[unpinned]`: I could not pin the call or payload from the sources I had; do not build it before the named check.
 
@@ -19,7 +19,7 @@ Safety classes:
 - **N** never exposed.
 
 Decisions in one place:
-1. One add-on. The hub moves into `mova_local` and the add-on runs on the host network (§C).
+1. One add-on. The hub moves into `pipe_dreame` and the add-on runs on the host network (§C).
 2. Every new entity comes from a table-driven provider; the shared files get one seam each, in a serial first slice (§E S0).
 3. Class X never becomes an HA entity, an MQTT command or a `rest_command` target. It exists only in the add-on's ingress page, behind a typed confirmation and a one-shot guard ticket (§B).
 4. The "Tencent licence" is not something a user obtains. Its three values are free strings that only have to match our own hub, so setup generates them (§D4).
@@ -269,7 +269,7 @@ Rejected: a second add-on in the same repository. It keeps today's exposure of t
 
 ### C2. Python and the base image
 
-- TLS-PSK in the `ssl` module needs Python 3.13 (`mova_local/hub/mqtt.py` already checks `set_psk_server_callback`). The add-on Dockerfile today takes `python3` from the Alpine under an unpinned `base:latest` and only asserts 3.12. Which Python that gives cannot be checked offline; do not assume.
+- TLS-PSK in the `ssl` module needs Python 3.13 (`pipe_dreame/hub/mqtt.py` already checks `set_psk_server_callback`). The add-on Dockerfile today takes `python3` from the Alpine under an unpinned `base:latest` and only asserts 3.12. Which Python that gives cannot be checked offline; do not assume.
 - Build: `build.yaml` moves to a pinned Home Assistant `base-python` image with Python 3.13 or newer [inferred tag name; verify when building]. Named fallback: the official `python:3.13-alpine` image; then `CMD` runs `python3` directly, and the packaging test checks that `SUPERVISOR_TOKEN` reaches the process without `with-contenv` [inferred].
 - The Dockerfile asserts `sys.version_info >= (3, 13)` and `hasattr(ssl.SSLContext, "set_psk_server_callback")`. `ffmpeg` stays.
 - Start-up self-test before 8883 listens (as the private hub does with its broker): a loopback client with the right key and cipher `PSK-AES128-CBC-SHA` on TLS 1.2 must connect, and one with a wrong key must be refused. A failed self-test turns real-time video off with one clear line in the setup page; the rest of the add-on runs.
@@ -303,7 +303,7 @@ Built in, in Python, replacing the private router: accept plain TCP on 8883; if 
 | Shell responder | `TxBroker.on_publish` | exists |
 | STUN and agent script | `hub/stun.py` | exists |
 | HTTP server for `/live.flv` | `hub/flv.py` with the xnet puller | exists |
-| `/talk`, `/talk_live` | new `hub/talk.py`: same contract as VIDEO §5.6 and EXTRAS §6 (FLV body up to 4 MiB, one speaker at a time, answer `{"ok","result":"sent=N fails=M"}`; chunked upload for live talk), driven by `python -m mova_local.hub.xnet talk` | new |
+| `/talk`, `/talk_live` | new `hub/talk.py`: same contract as VIDEO §5.6 and EXTRAS §6 (FLV body up to 4 MiB, one speaker at a time, answer `{"ok","result":"sent=N fails=M"}`; chunked upload for live talk), driven by `python -m pipe_dreame.hub.xnet talk` | new |
 | Source-IP router | C4 | new |
 | Supervisor script | one process: a failed hub part stops the hub parts together and is shown in `/api/state` | new |
 | Vendor client programs | none. The `rt_pull` and `xp2p_lib` options and their code paths are removed from `hub/__init__.py` and `hub/flv.py` | removal |
@@ -391,7 +391,7 @@ The certificate. Pointing the robot's DNS at the answers. Blocking the robot's i
 
 ### D7. Install path
 
-`repository.yaml` at the repo root, so the repository URL can be added to the add-on store. The add-on folder must contain the code when the Supervisor builds it; the published branch therefore carries a copy of `mova_local/` under `addon/` (made by a release script, checked by the packaging test), and the "copy the folder yourself" step leaves the README. Prebuilt images are a later option and need their own go.
+`repository.yaml` at the repo root, so the repository URL can be added to the add-on store. The add-on folder must contain the code when the Supervisor builds it; the published branch therefore carries a copy of `pipe_dreame/` under `addon/` (made by a release script, checked by the packaging test), and the "copy the folder yourself" step leaves the README. Prebuilt images are a later option and need their own go.
 
 ---
 
@@ -424,15 +424,15 @@ Order inside the map group: F4 publishes its interface (function names and retur
 | F5 | Map edits and vault: B3, B4, A5 | `mapedit.py`, `mapvault.py`, `uploads.py`, `tests/test_mapedit.py`, `tests/test_mapvault.py` | Each class R builder gives the exact JSON and records its inverse; full-set rule for `vw`; class X builders only produce params when given a ticket; vault copies on upload, never overwrites, prunes to 20; `/mapvault/` serves only issued names to `device_ip`; backup wait: success, timeout, status error | Q2 then Q1, then one rename and undo | 2.5 |
 | F6 | Per-room settings, order, visibility, floor | `rooms.py`, `tests/test_rooms.py` | `customeClean` always carries every room; a change to one room keeps the others; order with a hidden room; refused when customised cleaning is off | With customised cleaning on: change one room's suction and back; set an order and clear it | 1 |
 | F7 | Gallery: obstacle photos, recovery and history maps, Wi-Fi map, saved maps | `gallery.py`, `tests/test_gallery.py` | Obstacle list from a tail; a photo is requested once and served from the cache after; an encrypted history file gives "not available", never a broken image; saved-map list from a code-built `/9` | One obstacle photo after a clean; the saved-map picture for each map | 1.5 |
-| F8 | Map page (ingress): view, R edits with undo, X edits with typed confirmation | `mova_local/ui/map.*`, `tests/test_ui_map.py` | Static checks: no external URL, no inline secret; the page's API calls match F5's routes; the X form sends the typed name | Rename, draw and delete a no-go zone, undo both | 2 |
+| F8 | Map page (ingress): view, R edits with undo, X edits with typed confirmation | `pipe_dreame/ui/map.*`, `tests/test_ui_map.py` | Static checks: no external URL, no inline secret; the page's API calls match F5's routes; the X form sends the typed name | Rename, draw and delete a no-go zone, undo both | 2 |
 | F9 | Schedules: room and zone entries, DND tasks if Q9 says so | `extras.py`, `tests/test_extras.py` | Encode equals decode for room and zone entries; whole-house behaviour unchanged; five backups rule still holds | Create, toggle, delete one room schedule | 1 |
 | H1 | Hub in-process: self-test, identity hint, 8883 sharing, `/talk`, `/talk_live`, `start_embedded()`; vendor paths removed | `hub/__init__.py`, `hub/__main__.py`, `hub/mqtt.py`, `hub/flv.py`, `hub/stun.py`, `hub/talk.py`, `hub/router.py`, `tests/test_hub.py`, `tests/test_hub_talk.py` | Self-test passes with the right key and fails with a wrong one (skipped below 3.13, and the skip is named in the run summary); robot peer gets PSK, another peer is piped to a fake upstream byte for byte, no upstream means closed; `/talk` size, lock and FLV checks; STUN drops a datagram from a non-LAN, non-robot source | Q3 | 2 |
 | H2 | Fixture hygiene | `tests/data/`, `tests/test_xnet.py`, `tests/xnet_device.py` | The recorded session is gone from the tree; the same assertions run on a session built by the fake device; id and address grep over `tests/` is 0 after a positive control | none | 0.5 |
-| H3 | Packaging: base image, host network, repository file, release copy | `addon/Dockerfile`, `addon/build.yaml`, `addon/README.md`, `repository.yaml`, `tools/release.sh`, `tests/test_addon_packaging.py` | Dockerfile asserts 3.13 and PSK; no `ports:` key, `host_network` true, `hassio_api` and `services` present (red until W); the release copy equals `mova_local/` | Build on the HA host; Q6 | 1 |
+| H3 | Packaging: base image, host network, repository file, release copy | `addon/Dockerfile`, `addon/build.yaml`, `addon/README.md`, `repository.yaml`, `tools/release.sh`, `tests/test_addon_packaging.py` | Dockerfile asserts 3.13 and PSK; no `ports:` key, `host_network` true, `hassio_api` and `services` present (red until W); the release copy equals `pipe_dreame/` | Build on the HA host; Q6 | 1 |
 | O1 | Pre-flight checks and auto-discovery | `preflight.py`, `tests/test_preflight.py` | Each check of D5 passes and fails against a fake (taken port, wrong DNS answer, timeout, mismatched key) | Run all checks on the live install: all pass | 1 |
 | O2 | Built-in DNS | `dnsd.py`, `tests/test_dnsd.py` | A for a listed name; no data for AAAA; refusal for any other name; malformed and oversized packets dropped; names logged, clients not | Query it from another machine; Q6 for port 53 | 0.5 |
 | O3 | Setup state and flows: files, certificate, licence backup, generate, switch, rollback | `onboard.py`, `tests/test_onboard.py` | `setup.json` and secrets are 0600 and never appear in `/api/state` or logs; no switch without a backup; generated values pass R4; the pushed params equal the stored ones byte for byte; rollback pushes the backup object unchanged; certificate upload rejects a mismatched key | Q4 (read and compare only), then Q18 | 2 |
-| O4 | Setup page | `mova_local/ui/setup.*`, `tests/test_ui_setup.py` | Static checks as F8; every step maps to an O1 or O3 route; recipes contain the names given, nothing hard-coded | Walk the page on the live install in read-only mode (all green) | 1.5 |
+| O4 | Setup page | `pipe_dreame/ui/setup.*`, `tests/test_ui_setup.py` | Static checks as F8; every step maps to an O1 or O3 route; recipes contain the names given, nothing hard-coded | Walk the page on the live install in read-only mode (all green) | 1.5 |
 
 ### Serial last
 

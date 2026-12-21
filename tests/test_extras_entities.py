@@ -10,8 +10,8 @@ from conftest import DID
 from test_cloud_api import ROBOT_STATUS, ctrl, dumps, reply, run
 from test_discovery import BASE, ha_ctx
 
-from mova_local import discovery, extras, frames
-from mova_local.discovery import Discovery
+from pipe_dreame import discovery, extras, frames
+from pipe_dreame.discovery import Discovery
 
 MAP_REQUEST = {"did": DID, "siid": 6, "aiid": 1,
                "in": [{"piid": 2, "value": '{"req_type":1,"frame_type":"I","force_type":1}'}]}
@@ -43,7 +43,7 @@ def fast(monkeypatch):
 def test_configs_pin_the_entity_ids(tls_files, tmp_path):
     async def go():
         async with ha_ctx(tls_files, tmp_path, device_name="MOVA V50") as (ha, (app, c, aport, bport)):
-            await ha.until(lambda: f"homeassistant/sensor/mova_local_{DID}_schedules/config" in ha.retained)
+            await ha.until(lambda: f"homeassistant/sensor/pipe_dreame_{DID}_schedules/config" in ha.retained)
             cfgs = {t: json.loads(v) for t, v in ha.retained.items() if t.endswith("/config")}
             pinned = {v["default_entity_id"]: v for v in cfgs.values() if "default_entity_id" in v}
             assert set(pinned) == {
@@ -52,7 +52,7 @@ def test_configs_pin_the_entity_ids(tls_files, tmp_path):
                 "sensor.mova_v50_schedules", "sensor.mova_v50_extra_zone_status", "sensor.mova_v50_second_clean_status"}
             for eid, v in pinned.items():
                 domain, suffix = eid.split(".")[0], eid.split(".")[1][len("mova_v50_"):]
-                assert v["unique_id"] == f"mova_local_{DID}_{suffix}"
+                assert v["unique_id"] == f"pipe_dreame_{DID}_{suffix}"
                 assert v["availability_topic"] == f"{BASE}/availability" and v["device"]["name"] == "MOVA V50"
                 if domain == "button":
                     assert (v["command_topic"], v["payload_press"]) == (f"{BASE}/button/{suffix}/press", "press")
@@ -367,7 +367,7 @@ def test_mop_again_clean_area_of_the_wrong_shape_sends_nothing(tls_files, tmp_pa
             await (await press(app, c, {"code": 0, "out": [{"piid": 1, "value": frame(t)}]}))
             await c.nothing(0.3)
             assert last_sent(app) is None
-    with caplog.at_level("INFO", logger="mova_local.extras"):
+    with caplog.at_level("INFO", logger="pipe_dreame.extras"):
         run(go())
     assert "CleanArea not usable; nothing sent" in caplog.text
 

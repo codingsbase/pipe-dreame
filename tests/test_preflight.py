@@ -16,7 +16,7 @@ import types
 
 import pytest
 
-from mova_local import preflight as pf
+from pipe_dreame import preflight as pf
 
 EXPECTED = "192.0.2.10"  # placeholder <HA_IP>
 NAME = "mqtt.example.test"
@@ -123,9 +123,9 @@ def test_port_permission_denied(monkeypatch):
 
 def test_default_ports_follow_options():
     base = pf.default_ports("192.0.2.10")
-    assert [(p, t) for p, t, _ in base] == [(19974, "tcp"), (19980, "tcp"), (8099, "tcp")]
+    assert [(p, t) for p, t, _ in base] == [(19973, "tcp"), (19980, "tcp"), (8099, "tcp")]
     full = pf.default_ports("192.0.2.10", hub=True, dns=True)
-    assert [(p, t) for p, t, _ in full] == [(19974, "tcp"), (19980, "tcp"), (8099, "tcp"), (8883, "tcp"),
+    assert [(p, t) for p, t, _ in full] == [(19973, "tcp"), (19980, "tcp"), (8099, "tcp"), (8883, "tcp"),
                                             (20002, "udp"), (18080, "tcp"), (53, "udp")]
     assert dict(((p, t), h) for p, t, h in full)[(53, "udp")] == "192.0.2.10"
     assert dict(((p, t), h) for p, t, h in full)[(18080, "tcp")] == "127.0.0.1"
@@ -437,8 +437,8 @@ def test_robot(stats, ok, outcome):
 
 def test_robot_failure_names_dreame_dns_fallbacks():
     """docs/CONNECTIVITY.md: the r9419h asks 114.114.114.114 and 8.8.8.8 directly when the
-    router is slow, so a local DNS override alone does not keep it local."""
-    r = run(pf.check_robot(_stats(), vendor="dreame"))
+    router is slow, so a local DNS override alone does not keep it local. Dreame is the default vendor."""
+    r = run(pf.check_robot(_stats()))
     assert r.outcome == "no_connection"
     assert "114.114.114.114" in r.message and "8.8.8.8" in r.message
     assert "r9419h" in r.message and "redirect its UDP 53" in r.message
@@ -641,7 +641,7 @@ def test_default_gateway_skips_malformed_lines(tmp_path):
 
 def test_default_ports_never_bind_a_name():
     assert dict(((p, t), h) for p, t, h in pf.default_ports("homeassistant.example.test", dns=True)) == {
-        (19974, "tcp"): "", (19980, "tcp"): "", (8099, "tcp"): "127.0.0.1", (53, "udp"): ""}
+        (19973, "tcp"): "", (19980, "tcp"): "", (8099, "tcp"): "127.0.0.1", (53, "udp"): ""}
 
 
 def test_run_all_survives_a_broken_hub_attribute():

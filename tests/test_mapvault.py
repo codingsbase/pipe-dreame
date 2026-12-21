@@ -9,10 +9,10 @@ import json
 import pytest
 from conftest import DID
 
-from mova_local import mapvault
-from mova_local.mapvault import BackupFailed, Vault
-from mova_local.store import Store
-from mova_local.uploads import Uploads
+from pipe_dreame import mapvault
+from pipe_dreame.mapvault import BackupFailed, Vault
+from pipe_dreame.store import Store
+from pipe_dreame.uploads import Uploads
 
 DEVICE = "192.0.2.7"
 MAP_PREFIX = "/iot/tmp/000000/"
@@ -328,7 +328,7 @@ def test_no_vault_copy_while_device_ip_is_empty(tmp_path):
 
 def test_live_map_upload_becomes_the_live_frame(tmp_path):
     """Live 06/12: a docked robot uploads /1 by itself after a map edit; its I-frame feeds on_frame (robot only)."""
-    from mova_local import frames
+    from pipe_dreame import frames
     from test_mapedit import frame
     got = []
     store = Store(tmp_path)

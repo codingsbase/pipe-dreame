@@ -1,4 +1,4 @@
-"""PHASE2 §E F1: robot settings as HA entities (mova_local/settings.py). Fixtures are built by code."""
+"""PHASE2 §E F1: robot settings as HA entities (pipe_dreame/settings.py). Fixtures are built by code."""
 import asyncio
 import json
 from types import SimpleNamespace
@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import pytest
 from conftest import DID
 
-from mova_local import settings as st
-from mova_local.discovery import Discovery
-from mova_local.guard import ENGINEERING_PIIDS, ENGINEERING_SIID, FACTORY_SIID
-from mova_local.provider import Context
-from mova_local.store import Store
+from pipe_dreame import settings as st
+from pipe_dreame.discovery import Discovery
+from pipe_dreame.guard import ENGINEERING_PIIDS, ENGINEERING_SIID, FACTORY_SIID
+from pipe_dreame.provider import Context
+from pipe_dreame.store import Store
 from test_cloud_api import cfg
 
 
@@ -297,7 +297,7 @@ def test_only_table_keys_are_written_to_4_50():
 
 
 def test_every_write_passes_the_real_guard(tmp_path):
-    from mova_local.guard import INTERNAL, Guard
+    from pipe_dreame.guard import INTERNAL, Guard
     guard = Guard(Store(tmp_path))
     c = cache({**FULL, (4, 51): 1, (28, 22): 1, (28, 27): 1, (5, 4): dumps([task(1), task(2, True)])})
     items = list(_all_writes(c))
@@ -391,12 +391,12 @@ def test_every_suffix_survives_the_seam(tmp_path):
     d._mode = "shadow"
     topics = d.configs(DID)
     for suffix, component in st.ENTITIES.items():
-        conf = topics.get(f"homeassistant/{component}/mova_local_{DID}_shadow_{suffix}/config")
+        conf = topics.get(f"homeassistant/{component}/pipe_dreame_{DID}_shadow_{suffix}/config")
         assert conf is not None, suffix  # not skipped as a duplicate or a bad config
-        assert conf["command_topic"] == f"mova_local/{DID}/{component}/{suffix}/set"
+        assert conf["command_topic"] == f"pipe_dreame/{DID}/{component}/{suffix}/set"
     states = d.states(DID)
-    assert states[f"mova_local/{DID}/switch/child_lock/state"] == b"OFF"
-    assert states[f"mova_local/{DID}/text/dnd_start/state"] == b"22:00"
+    assert states[f"pipe_dreame/{DID}/switch/child_lock/state"] == b"OFF"
+    assert states[f"pipe_dreame/{DID}/text/dnd_start/state"] == b"22:00"
 
 
 # ---- phase 3 slice C (PLAN3 §1 "Settings fixes"; reports settings.md, camera.md 4.22 rows, tasks.md DND) --------
@@ -678,7 +678,7 @@ TZ = ("POST", "/api/settings/time_zone")
 
 
 def fake_ha(monkeypatch, status=200, body=b'{"time_zone":"Europe/Paris","location_name":"x"}'):
-    from mova_local import say
+    from pipe_dreame import say
     seen = []
 
     async def fetch(method, url, body_=b"", headers=None):
@@ -719,7 +719,7 @@ def test_time_zone_takes_no_zone_from_the_caller(monkeypatch):
 
 
 def test_dnd_delete_and_time_zone_pass_the_real_guard(tmp_path):
-    from mova_local.guard import INTERNAL, Guard
+    from pipe_dreame.guard import INTERNAL, Guard
     guard = Guard(Store(tmp_path))
     guard.check("action", {"did": DID, "siid": 5, "aiid": 1, "in": [{"piid": 4, "value": "3"}]}, INTERNAL)
     guard.check("miIO.config_tz", {"tz": "Europe/Paris"}, INTERNAL)

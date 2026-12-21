@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pytest
 from conftest import DID
 
-from mova_local import cipher, frames, gallery, mapdata, photos, web
-from mova_local.frames import Frame
-from mova_local.guard import Denied
-from mova_local.store import Store
+from pipe_dreame import cipher, frames, gallery, mapdata, photos, web
+from pipe_dreame.frames import Frame
+from pipe_dreame.guard import Denied
+from pipe_dreame.store import Store
 
 UID = "uid-placeholder-77"
 JPEG = b"\xff\xd8\xff\xe0" + b"photo-bytes"
@@ -206,7 +206,7 @@ class Flaky:
         self.mode, self.sent, self.store = mode, [], store
 
     async def call(self, method, params, timeout=None, origin=None):
-        from mova_local.broker import RobotOffline
+        from pipe_dreame.broker import RobotOffline
         if self.mode == "offline":  # robot.call checks reachability before the guard: nothing ledgered or sent
             raise RobotOffline("robot not connected")
         self.sent.append(json.loads(params["in"][0]["value"]))
@@ -504,7 +504,7 @@ def test_photo_through_the_real_context_guard_and_ledger(tls_files, tmp_path):
     """The real chain: route -> photos.py -> provider.Context.call -> guard (ledger R2/R3) -> robot."""
     from test_cloud_api import app_ctx, ctrl, reply
 
-    from mova_local.provider import Context
+    from pipe_dreame.provider import Context
 
     async def go():
         async with app_ctx(tls_files, tmp_path) as (app, c, _aport, _bport):

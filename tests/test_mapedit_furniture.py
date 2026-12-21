@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from mova_local import frames, mapedit
+from pipe_dreame import frames, mapedit
 from test_mapedit import TAIL, Env, edit_value, frame
 
 # 16 slots as the robot stores them: [fid, type, room, w, h, 0, x, y, 0, angle, 0, 0, scale, editType, cur, inHide]

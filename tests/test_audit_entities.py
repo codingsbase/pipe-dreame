@@ -5,8 +5,8 @@ import json
 import pytest
 from test_commands import FakeRobot, run
 
-from mova_local import entities as ent
-from mova_local.commands import Commands
+from pipe_dreame import entities as ent
+from pipe_dreame.commands import Commands
 
 SMART_OFF = '[{"k":"SmartHost","v":0},{"k":"CleanRoute","v":1}]'
 KNOWN = {(4, 50): SMART_OFF, (4, 23): 0x030200, (4, 26): 0, (4, 7): 0, (2, 2): 0, (4, 25): 0, (28, 46): 0}
@@ -93,7 +93,7 @@ PHASE3 = {(15, 1): 3, (28, 95): 9, (28, 44): 0, (28, 45): 2, (28, 76): 0, (28, 8
 @pytest.mark.parametrize("key", sorted(PHASE3))
 @pytest.mark.parametrize("value", [HUGE, -HUGE, 2 ** 64, -1, True, None, "x" * 300, [1], {"a": 1}])
 def test_settings_phase3_odd_values_never_raise(key, value):
-    from mova_local import settings as st
+    from pipe_dreame import settings as st
     c = cache({**PHASE3, key: value})
     prov = st.Settings()
     list(prov.configs(type("C", (), {"cache": c})))
@@ -109,7 +109,7 @@ def test_settings_phase3_odd_values_never_raise(key, value):
 
 
 def test_settings_coupled_writes_fail_closed_without_4_22():
-    from mova_local import settings as st
+    from pipe_dreame import settings as st
     c = cache({(28, 83): 0, (28, 18): 0})
     assert st.plan(c, "intelligent_stain_cleaning", b"ON") is None  # needs 4.22 value 2
     assert st.plan(c, "dynamic_obstacle_cleaning", b"ON") == [[{"siid": 28, "piid": 18, "value": 1}]]

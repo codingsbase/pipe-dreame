@@ -11,7 +11,7 @@ from test_assistant import post
 from test_camera import until
 from test_say import setup, steps
 
-from mova_local import camera, say
+from pipe_dreame import camera, say
 
 RECORDING = b"\x00\x00\x00\x1cftypiso5 synthetic browser recording " * 30
 BODY = {"audio": base64.b64encode(RECORDING).decode(), "mime": "audio/mp4;codecs=mp4a.40.2"}

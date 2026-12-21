@@ -18,7 +18,7 @@ from test_camera import PIN, until
 from test_cloud_api import app_ctx, run
 from test_say import robot
 
-from mova_local import camera, httpd, say, web
+from pipe_dreame import camera, httpd, say, web
 
 TOKEN = "supervisor-token-placeholder-5f3a91"
 HEARD = "turn on the kitchen light"

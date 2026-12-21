@@ -8,7 +8,7 @@ import pytest
 from conftest import http_request
 from test_cloud_api import app_ctx, ctrl, reply, run
 
-from mova_local import camera, guard
+from pipe_dreame import camera, guard
 
 PIN = "PIN-PLACEHOLDER-2468"
 # Code-built H.264: a P frame before the SPS (trimmed), then SPS, PPS, one IDR and 14 P frames = 15 frames = 1 s.
@@ -269,7 +269,7 @@ def test_live_routes(tls_files, tmp_path, target, status):
 
 
 def test_clip_names_never_repeat_within_one_millisecond(tmp_path):
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     cam = camera.Camera(None, Store(tmp_path), PIN, wall=lambda: 1700000000.0)
     assert [cam._name() for _ in range(3)] == ["lv1700000000000", "lv1700000000001", "lv1700000000002"]
 
@@ -295,7 +295,7 @@ class FakeRobot:
 
 
 def fake_camera(tmp_path, answer, rt_url=""):
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     robot = FakeRobot(answer)
     return robot, camera.Camera(robot, Store(tmp_path), PIN, rt_url)
 
@@ -438,7 +438,7 @@ def verify_reply(code, fail=0):
 
 
 def stub_camera(tmp_path, *answers, pin=PIN):
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     return camera.Camera(StubRobot(*answers), Store(tmp_path), pin)
 
 
@@ -537,7 +537,7 @@ def test_latched_clip_loop_stops_without_a_verify(tmp_path):
 
 
 def test_unknown_reply_shape_logged_without_values(tmp_path, caplog):
-    caplog.set_level("INFO", logger="mova_local.camera")
+    caplog.set_level("INFO", logger="pipe_dreame.camera")
     echo = {"oldcode": hashlib.sha256(PIN.encode()).hexdigest(), "session": "s"}
     run(stub_camera(tmp_path, {"code": 0, "out": [{"piid": 1102, "value": json.dumps(echo)}]}).unlock("s"))
     (line,) = [m for m in caplog.messages if "reply shape" in m]

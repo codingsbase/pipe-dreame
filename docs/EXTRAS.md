@@ -1,6 +1,6 @@
-# mova-local: app extras and voice (clean-room spec)
+# pipe-dreame: app extras and voice (clean-room spec)
 
-Scope: features a user of the reference add-on relies on today and that mova-local does not have yet:
+Scope: features a user of the reference add-on relies on today and that pipe-dreame does not have yet:
 1. HTTP extras endpoints called by Home Assistant packages (§3).
 2. Discovery entities: buttons, a select and sensors (§4).
 3. Local voice packs (§5).
@@ -9,7 +9,7 @@ Scope: features a user of the reference add-on relies on today and that mova-loc
 Conventions, evidence tags and placeholders: see `PROTOCOL.md` §0. In this file:
 - `[observed]` means seen in the reference add-on or in its Home Assistant consumers (packages, dashboard panel).
 - `[inferred]` means a decision or reasoning of this spec.
-- Extra placeholders: `<ADDON_HOST>` is the hostname of the mova-local add-on on the Supervisor network. `<P>` is the entity id prefix, the slug of the discovery device name (§4.1). `<HUB>` is the hub base URL (§6.2).
+- Extra placeholders: `<ADDON_HOST>` is the hostname of the pipe-dreame add-on on the Supervisor network. `<P>` is the entity id prefix, the slug of the discovery device name (§4.1). `<HUB>` is the hub base URL (§6.2).
 
 This spec only describes behaviour. Reuse the existing modules for everything they already do: `robot.call` (every robot command, through the guard), `guard.py`, `camera.py` (session, PIN unlock, viewer counting, keep-alive), `discovery.py` (HA MQTT client, availability, DID handling), `uploads.py`, `store.py`, `frames.py`, `tables.py`, `httpd.py`.
 
@@ -31,7 +31,7 @@ This spec only describes behaviour. Reuse the existing modules for everything th
 None of these is siid 99. The guard needs no change (§2.4).
 
 ### 1.1 Docked
-"Docked" in this spec means state 2.1 is one of `CHARGING` (6), `DRYING` (8), `CHARGING_COMPLETED` (13), `SMART_CHARGING` (24) `DUST_BAG_DRYING` (35) or `DUST_BAG_DRYING_PAUSED` (36) of the `State` enum in `mova_local/tables.py` (upstream `DreameVacuumState`). 6, 8, 13 and 35 were read on the robot while it sat on the dock with no task open [observed, fw 4.3.9]; 24 and 36 are [inferred]. The station dries for hours after every clean, so excluding 8 and 35 would block mop again in practice.
+"Docked" in this spec means state 2.1 is one of `CHARGING` (6), `DRYING` (8), `CHARGING_COMPLETED` (13), `SMART_CHARGING` (24) `DUST_BAG_DRYING` (35) or `DUST_BAG_DRYING_PAUSED` (36) of the `State` enum in `pipe_dreame/tables.py` (upstream `DreameVacuumState`). 6, 8, 13 and 35 were read on the robot while it sat on the dock with no task open [observed, fw 4.3.9]; 24 and 36 are [inferred]. The station dries for hours after every clean, so excluding 8 and 35 would block mop again in practice.
 - Not docked for this purpose, although the robot is on the dock: `WASHING` (9), `WASHING_PAUSED` (21), `AUTO_EMPTYING` (22) and any other value. A wash can run while a cleaning task is still open, and resuming then restarts the clean [observed].
 - `tables.py` also has `StateOld` (upstream `DreameVacuumStateOld`), where `SMART_CHARGING` is 26. That legacy enum does not apply to this robot [inferred: RULES §3.3 and every other 2.1 use in this repo read `State`].
 - Before a robot write gated on docked (mop again 4/1, voice 7.4), read 2.1 fresh from the robot and use that value; a failed read means not docked [inferred: a cached value can be stale after a Wi-Fi drop]. Elsewhere the cached 2.1 is enough. Unknown means not docked.
@@ -66,7 +66,7 @@ No guard change. Every call in this spec already passes the current guard: 6/2, 
 The add-on never logs robot payload values. Today it logs keys, counts and short numbers only (`robot.py`); new code keeps that rule. This covers schedule strings (8.2), I-frame tails, voice-pack values and anything the robot returns [inferred].
 
 ### 2.6 Home Assistant API access
-- mova-local has no HA token today. Add `homeassistant_api: true` to `addon/config.yaml` (with slice 4). The Supervisor then provides `SUPERVISOR_TOKEN` in the environment.
+- pipe-dreame has no HA token today. Add `homeassistant_api: true` to `addon/config.yaml` (with slice 4). The Supervisor then provides `SUPERVISOR_TOKEN` in the environment.
 - Call HA core through `http://supervisor/core/api/...` with header `Authorization: Bearer <token>` [observed].
 - The token is never logged, never put in a response and never written to disk [inferred].
 - The base URL and the token are injected into the module, so tests use a local fake server [inferred].
@@ -298,9 +298,8 @@ Timed camera patrols through points, property 8.5 (report tasks.md). Live-tested
 ### 4.1 Entity ids, device name and migration
 - These entities join the existing discovery set (today: antiscalant sensor and reset). They are published with `discovery_set: extras`, and they share its device block, availability topic and DID rules (RULES §3) [inferred].
 - Entity ids: `<component>.<P>_<suffix>`, where `<P>` is the slug of the discovery device name.
-  - The consumers use `<P>` = `mova_v50`, which needs device name `MOVA V50` [observed].
-  - The config default is `MOVA V50 Ultra`, so a user who keeps the consumers unchanged sets `device_name: "MOVA V50"` [inferred].
-- `<P>` rule: lower-case the device name, replace every run of characters outside `a-z0-9` with `_`, trim `_` at both ends (`MOVA V50` → `mova_v50`) [inferred: matches HA's slug for these names].
+  - Upstream's consumers use `<P>` = `mova_v50`, which needs device name `MOVA V50` [observed]. In this fork the default device name is `Dreame X40 Ultra`, so `<P>` = `dreame_x40_ultra`; set `device_name` to your own robot's name before the first start.
+- `<P>` rule: lower-case the device name, replace every run of characters outside `a-z0-9` with `_`, trim `_` at both ends (`MOVA V50` → `mova_v50`, `Dreame X40 Ultra` → `dreame_x40_ultra`) [inferred: matches HA's slug for these names].
 - Pin each id in the discovery config with `default_entity_id`. Its value is the full entity id including the domain, for example `sensor.mova_v50_schedules`. The target HA (2026.12) supports this key [inferred, per the coordinator].
 - `device_name` also feeds the device record served to the integration (HA-INTEGRATION §3.3). Changing it does not rename integration entities that already exist [inferred].
 - Migration from the reference:
@@ -381,7 +380,7 @@ Number `<P>_video_fill_light` (40..100 %) and switch `<P>_video_fill_light_auto`
 ### 5.1 Robot-facing file route
 - `GET /voice/<name>` and `HEAD /voice/<name>` on the upload server (plain HTTP, `upload_http_port`). That is where the reference serves it [observed].
 - The upload server answers `200 "ok"` to every GET today. This route must be matched before that generic answer [inferred].
-- Files live on the HA host in `/share/mova-voices`, never in the repo or the image [observed]. Add `share:ro` to `map` in `addon/config.yaml` (with slice 3). The folder path is injected into the module so tests can use a temp folder [inferred].
+- Files live on the HA host in `/share/dreame-voices`, never in the repo or the image [observed]. Add `share:ro` to `map` in `addon/config.yaml` (with slice 3). The folder path is injected into the module so tests can use a temp folder [inferred].
 - Request rules [inferred unless marked]:
   - Peer must be `device_ip` (§2.2).
   - `<name>` must match `^[A-Za-z0-9_-]{1,64}\.pack$`.
@@ -412,7 +411,7 @@ Number `<P>_video_fill_light` (40..100 %) and switch `<P>_video_fill_light_auto`
 
 ### 6.1 Prerequisites
 - Real-time video configured: `rt_url` and `camera_pin` set (VIDEO §5.7). Otherwise both endpoints answer 404 [observed].
-- A hub that serves `POST /talk` (§6.4). The in-repo hub (`mova_local/hub`) has only `/live.flv` and `/status`. `/talk` is a prerequisite outside this spec (§11). Until it exists, these features work only with the user's external hub.
+- A hub that serves `POST /talk` (§6.4). The in-repo hub (`pipe_dreame/hub`) has only `/live.flv` and `/status`. `/talk` is a prerequisite outside this spec (§11). Until it exists, these features work only with the user's external hub.
 - `ffmpeg` in the image (already present for clips).
 - HA API access (§2.6).
 
@@ -535,7 +534,7 @@ Rules for both endpoints:
 - Response: `{"ok": <hub 200>, "status", "hub", "listening": bool}`; a hub status other than 200 → 502.
 - Logs carry byte counts, the format and timings, never the audio. Audio stays in memory.
 
-Home Assistant side: the package [ha/mova_drive_audio.yaml](ha/mova_drive_audio.yaml) (`rest_command.mova_listen`, `rest_command.mova_talk`).
+Home Assistant side: the package [ha/pipe_dreame_drive_audio.yaml](ha/pipe_dreame_drive_audio.yaml) (`rest_command.pipe_dreame_listen`, `rest_command.pipe_dreame_talk`).
 
 Live results, 08/12 (0.3.10): listen works (microphone sound in the playing video when on, silence when off, video undisturbed by intercom start and end). Talk failed with and without listening: hub 502, `sent=0 fails=0` after 10 s, which fits the talk client's own connection getting no answer to its voice request (10 s is its wait for the status). Every second pull of the stream stalled as well. So the robot seems to answer one xp2p connection at a time [inferred].
 
@@ -551,7 +550,7 @@ Not ported (§10). The add-on never sends `wifi.info` with `get_ap`, so it never
   - `share:ro` in `map`, with slice 3 (§5.1);
   - `homeassistant_api: true`, with slice 4 (§2.6).
 - No new options are needed [inferred]:
-  - the voice folder is fixed (`/share/mova-voices`);
+  - the voice folder is fixed (`/share/dreame-voices`);
   - the HA base URL is fixed (`http://supervisor/core`);
   - the hub comes from `rt_url`;
   - the schedule write form (§3.5) is a code constant.
@@ -560,7 +559,7 @@ Not ported (§10). The add-on never sends `wifi.info` with `get_ap`, so it never
 
 ## 9. Consumer edits on the HA side
 1. In every `rest_command` URL of the HA extras, say and assistant packages, replace the old add-on host with `<ADDON_HOST>:8099`. Paths and bodies stay the same [observed]. The Supervisor shows the hostname on the add-on's info page; it depends on the repository slug.
-2. HA notification package: replace `sensor.<P>_entkalker` with the entity id the mova-local antiscalant entity already has (§4.7).
+2. HA notification package: replace `sensor.<P>_entkalker` with the entity id the pipe-dreame antiscalant entity already has (§4.7).
 3. Set `device_name: "MOVA V50"` if the entity ids in the dashboard panel must stay unchanged (§4.1).
 4. Remove the reference add-on's entities before the first start (§4.1).
 

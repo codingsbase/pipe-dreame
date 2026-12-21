@@ -14,7 +14,7 @@ from conftest import http_request
 from test_camera import PIN, op, until
 from test_cloud_api import app_ctx, ctrl, reply, run
 
-from mova_local import camera, httpd, say, web
+from pipe_dreame import camera, httpd, say, web
 
 TOKEN = "supervisor-token-placeholder-5f3a91"
 MESSAGE = "Dinner is ready in five minutes"
@@ -608,7 +608,7 @@ def test_ffmpeg_children_get_only_path_and_pcm_reads_flv_capped(monkeypatch, tmp
 
 @pytest.mark.parametrize("via", ["handle", "http"])
 def test_shutdown_ends_a_running_say_before_the_camera_stops(tls_files, tmp_path, monkeypatch, env, via):
-    from mova_local.__main__ import stop
+    from pipe_dreame.__main__ import stop
     hold = asyncio.Event()
 
     async def go():

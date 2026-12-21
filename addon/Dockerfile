@@ -7,8 +7,8 @@ RUN apk add --no-cache ffmpeg openssl \
  && python3 -c 'import ssl, sys; assert sys.version_info >= (3, 13), sys.version; assert hasattr(ssl.SSLContext, "set_psk_server_callback"), "no TLS-PSK"'
 
 WORKDIR /app
-# mova_local/ is copied next to this Dockerfile by tools/release.sh: the Supervisor builds this folder only.
-COPY mova_local/ /app/mova_local/
+# pipe_dreame/ is copied next to this Dockerfile by tools/release.sh: the Supervisor builds this folder only.
+COPY pipe_dreame/ /app/pipe_dreame/
 
 # with-contenv: the base image clears the environment before CMD; say/assistant need SUPERVISOR_TOKEN from it
-CMD ["/usr/bin/with-contenv", "python3", "-m", "mova_local", "/data/options.json", "/data"]
+CMD ["/usr/bin/with-contenv", "python3", "-m", "pipe_dreame", "/data/options.json", "/data"]

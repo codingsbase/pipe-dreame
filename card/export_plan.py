@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the `plan` snapshot the mova-glass-card config takes, from the add-on's /api/map and /api/rooms.
+"""Print the `plan` snapshot the pipe-dreame-card config takes, from the add-on's /api/map and /api/rooms.
 
     python3 card/export_plan.py api_map.json api_rooms.json > plan.json
     python3 card/export_plan.py --self-check

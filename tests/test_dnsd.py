@@ -7,7 +7,7 @@ import struct
 
 import pytest
 
-from mova_local import dnsd
+from pipe_dreame import dnsd
 
 LISTED = ("mqtt.example.invalid", "Stun.Example.Invalid.")  # mixed case and trailing dot on purpose
 ANSWER = "192.0.2.10"  # RFC 5737
@@ -218,7 +218,7 @@ def test_non_lan_source_is_dropped_and_not_recorded():
 
 def test_names_are_logged_and_clients_are_not(caplog):
     server = make()
-    with caplog.at_level(logging.DEBUG, logger="mova_local.dnsd"):
+    with caplog.at_level(logging.DEBUG, logger="pipe_dreame.dnsd"):
         ask(server, query("mqtt.example.invalid"))
         ask(server, query("20000.shard.example.invalid"))
         ask(server, b"\x00" * 3)
@@ -243,7 +243,7 @@ def test_seen_keeps_refused_names_lowercase_and_stays_bounded():
 def test_new_name_logs_are_rate_limited(caplog):
     now = [1000.0]
     server = make(clock=lambda: now[0])
-    with caplog.at_level(logging.INFO, logger="mova_local.dnsd"):
+    with caplog.at_level(logging.INFO, logger="pipe_dreame.dnsd"):
         for i in range(100):
             ask(server, query(f"a{i}.example.invalid"))
         first = len(caplog.records)

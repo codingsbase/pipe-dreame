@@ -7,7 +7,7 @@ from conftest import DID
 from test_cloud_api import ROBOT_STATUS, dumps, run
 from test_discovery import BASE, config_topics, ha_ctx
 
-from mova_local import discovery, entities
+from pipe_dreame import discovery, entities
 
 P = "mova_v50"
 PREFIX = "homeassistant"
@@ -41,11 +41,11 @@ def test_shadow_sensor_configs(tls_files, tmp_path):
             ids = by_entity(ha)
             for suffix, (name, unit, dclass, sclass, attrs) in entities.SENSORS.items():
                 v = ids[f"sensor.{P}_shadow_{suffix}"]
-                assert v["unique_id"] == f"mova_local_{DID}_shadow_{suffix}"
+                assert v["unique_id"] == f"pipe_dreame_{DID}_shadow_{suffix}"
                 assert v["name"] == name and v["state_topic"] == f"{BASE}/sensor/{suffix}/state"
                 assert (v.get("unit_of_measurement"), v.get("device_class"), v.get("state_class")) == (unit, dclass, sclass)
                 assert ("json_attributes_topic" in v) == attrs
-                topic = f"{PREFIX}/sensor/mova_local_{DID}_shadow_{suffix}/config"
+                topic = f"{PREFIX}/sensor/pipe_dreame_{DID}_shadow_{suffix}/config"
                 assert json.loads(ha.retained[topic]) == v
             assert ids[f"sensor.{P}_shadow_battery_level"]["unit_of_measurement"] == "%"
             assert ids[f"sensor.{P}_shadow_total_cleaned_area"]["state_class"] == "total_increasing"
@@ -55,7 +55,7 @@ def test_shadow_sensor_configs(tls_files, tmp_path):
             # the extras keep their own ids, unshadowed
             assert f"sensor.{P}_schedules" in ids and f"button.{P}_find_pet" in ids
             assert not any(k.startswith(f"sensor.{P}_shadow_schedules") for k in ids)
-            assert f"{PREFIX}/sensor/mova_local_{DID}_antiscalant/config" in ha.retained
+            assert f"{PREFIX}/sensor/pipe_dreame_{DID}_antiscalant/config" in ha.retained
             # 36 sensors and the problem sensor of slice 1
             assert sum(k.startswith(f"sensor.{P}_shadow_") for k in ids) == 36
     run(go())
@@ -68,7 +68,7 @@ def test_real_ids_after_the_interlock(tls_files, tmp_path, monkeypatch):
         async with ha_ctx(tls_files, tmp_path, device_name="MOVA V50", discovery_set="all") as (ha, (app, c, a, b)):
             await ha.until(lambda: f"sensor.{P}_state" in by_entity(ha))
             v = by_entity(ha)[f"sensor.{P}_state"]
-            assert v["unique_id"] == f"mova_local_{DID}_state" and v["name"] == "State"
+            assert v["unique_id"] == f"pipe_dreame_{DID}_state" and v["name"] == "State"
             assert f"binary_sensor.{P}_problem" in by_entity(ha)
             assert not any("_shadow" in k for k in by_entity(ha))
     run(go())
@@ -161,12 +161,12 @@ def test_interlock_fails_closed_without_a_token(tls_files, tmp_path, monkeypatch
         async with ha_ctx(tls_files, tmp_path, **REAL) as (ha, ctx):
             await ha.until(lambda: f"sensor.{P}_schedules" in by_entity(ha))
             await asyncio.sleep(0.3)
-            assert not any(f"mova_local_{DID}_state" in p.topic for p in ha.pubs)
+            assert not any(f"pipe_dreame_{DID}_state" in p.topic for p in ha.pubs)
     run(go())
 
 
 def test_interlock_skipped_when_the_real_set_was_ours(tls_files, tmp_path, monkeypatch):
-    real = sorted(f"{PREFIX}/sensor/mova_local_{DID}_{s}/config" for s in entities.SENSORS)
+    real = sorted(f"{PREFIX}/sensor/pipe_dreame_{DID}_{s}/config" for s in entities.SENSORS)
     (tmp_path / "discovery_topics.json").write_text(json.dumps(real))
     monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)  # would fail closed if it asked
 
@@ -185,7 +185,7 @@ def test_vacuum_button_switch_configs(tls_files, tmp_path):
             await ha.until(lambda: f"vacuum.{P}_shadow" in by_entity(ha))
             ids = by_entity(ha)
             v = ids[f"vacuum.{P}_shadow"]
-            assert v["name"] is None and v["unique_id"] == f"mova_local_{DID}_shadow_vacuum"
+            assert v["name"] is None and v["unique_id"] == f"pipe_dreame_{DID}_shadow_vacuum"
             assert (v["state_topic"], v["command_topic"], v["set_fan_speed_topic"], v["send_command_topic"]) == (
                 f"{BASE}/vacuum/state", f"{BASE}/vacuum/command", f"{BASE}/vacuum/set_fan_speed",
                 f"{BASE}/vacuum/send_command")

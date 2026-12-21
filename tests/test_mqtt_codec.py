@@ -1,6 +1,6 @@
 import pytest
 
-from mova_local import mqtt_codec as m
+from pipe_dreame import mqtt_codec as m
 
 PASSWORD = "CONNECT-PW-PLACEHOLDER"
 

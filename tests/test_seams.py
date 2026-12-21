@@ -1,4 +1,4 @@
-"""PHASE2 §E S0: the provider seam (mova_local/provider.py) end to end, with a minimal example provider.
+"""PHASE2 §E S0: the provider seam (pipe_dreame/provider.py) end to end, with a minimal example provider.
 
 ChildLock below is the reference example for provider authors: copy its shape. Fixtures are built by code.
 """
@@ -13,12 +13,12 @@ from conftest import DID, http_request
 from test_cloud_api import ROBOT_STATUS, app_ctx, cfg, ctrl, dumps, reply, run
 from test_discovery import FakeHA
 
-from mova_local import commands, discovery, httpd, web
-from mova_local.discovery import Discovery
-from mova_local.provider import Context, RateLimited
-from mova_local.store import Store
+from pipe_dreame import commands, discovery, httpd, web
+from pipe_dreame.discovery import Discovery
+from pipe_dreame.provider import Context, RateLimited
+from pipe_dreame.store import Store
 
-BASE = f"mova_local/{DID}"
+BASE = f"pipe_dreame/{DID}"
 P = "mova_v50"
 
 
@@ -121,7 +121,7 @@ async def post(port, path, body):
     return status, json.loads(data)
 
 
-CONFIG = f"homeassistant/switch/mova_local_{DID}_shadow_child_lock/config"
+CONFIG = f"homeassistant/switch/pipe_dreame_{DID}_shadow_child_lock/config"
 
 
 # ---- discovery ------------------------------------------------------------------------------------------------
@@ -136,7 +136,7 @@ def test_switch_config_state_and_command(tls_files, tmp_path):
             await s.ha.until(lambda: CONFIG in s.ha.retained)
             assert json.loads(s.ha.retained[CONFIG]) == {
                 "name": "Child Lock", "icon": "mdi:lock",
-                "unique_id": f"mova_local_{DID}_shadow_child_lock", "default_entity_id": f"switch.{P}_shadow_child_lock",
+                "unique_id": f"pipe_dreame_{DID}_shadow_child_lock", "default_entity_id": f"switch.{P}_shadow_child_lock",
                 "state_topic": f"{BASE}/switch/child_lock/state",
                 "json_attributes_topic": f"{BASE}/switch/child_lock/attributes",
                 "command_topic": f"{BASE}/switch/child_lock/set",
@@ -187,7 +187,7 @@ def test_provider_entities_only_in_the_all_set(tls_files, tmp_path):
 
 
 def test_restart_keeps_provider_entities_until_the_first_full_read(tls_files, tmp_path):
-    stale = f"homeassistant/sensor/mova_local_{DID}_shadow_gone/config"
+    stale = f"homeassistant/sensor/pipe_dreame_{DID}_shadow_gone/config"
 
     async def go():
         async with seam_ctx(tls_files, tmp_path, [ChildLock()], polled=False, stored=[CONFIG, stale]) as s:
@@ -206,7 +206,7 @@ def test_restart_keeps_provider_entities_until_the_first_full_read(tls_files, tm
 
 def test_an_entity_dropped_mid_session_stays_stored_for_the_next_sweep(tls_files, tmp_path):
     prov = Fixed(("sensor", "kept", {"name": "Kept"}), ("sensor", "dropped", {"name": "Dropped"}))
-    dropped = f"homeassistant/sensor/mova_local_{DID}_shadow_dropped/config"
+    dropped = f"homeassistant/sensor/pipe_dreame_{DID}_shadow_dropped/config"
 
     async def go():
         async with seam_ctx(tls_files, tmp_path, [prov]) as s:
@@ -255,9 +255,9 @@ def test_rejected_configs(tmp_path, bad):
     good = ("sensor", "fine", {"name": "Fine"})
     d = _disc(tmp_path, Fixed(bad, good))
     topics = d.configs(DID)
-    assert f"homeassistant/sensor/mova_local_{DID}_shadow_fine/config" in topics  # positive control
+    assert f"homeassistant/sensor/pipe_dreame_{DID}_shadow_fine/config" in topics  # positive control
     if bad[1] == "state":  # the built-in sensor keeps its own config
-        assert topics[f"homeassistant/sensor/mova_local_{DID}_shadow_state/config"]["name"] == "State"
+        assert topics[f"homeassistant/sensor/pipe_dreame_{DID}_shadow_state/config"]["name"] == "State"
     else:
         assert not any(t.endswith(f"_shadow_{bad[1]}/config") for t in topics)
 
@@ -266,8 +266,8 @@ def test_duplicate_suffix_second_provider_skipped(tmp_path):
     d = _disc(tmp_path, Fixed(("sensor", "dup", {"name": "First"})), Fixed(("switch", "dup", {"name": "Second"}),
                                                                            name="second"))
     topics = d.configs(DID)
-    assert topics[f"homeassistant/sensor/mova_local_{DID}_shadow_dup/config"]["name"] == "First"
-    assert f"homeassistant/switch/mova_local_{DID}_shadow_dup/config" not in topics
+    assert topics[f"homeassistant/sensor/pipe_dreame_{DID}_shadow_dup/config"]["name"] == "First"
+    assert f"homeassistant/switch/pipe_dreame_{DID}_shadow_dup/config" not in topics
 
 
 def test_a_raising_provider_does_not_stop_the_others(tmp_path):
@@ -278,7 +278,7 @@ def test_a_raising_provider_does_not_stop_the_others(tmp_path):
         def states(self, ctx):
             raise KeyError("boom")
     d = _disc(tmp_path, Broken(), Fixed(("sensor", "fine", {"name": "Fine"})))
-    assert f"homeassistant/sensor/mova_local_{DID}_shadow_fine/config" in d.configs(DID)
+    assert f"homeassistant/sensor/pipe_dreame_{DID}_shadow_fine/config" in d.configs(DID)
     assert d.states(DID)[f"{BASE}/sensor/fine/state"] == b"1"
 
 
@@ -289,10 +289,10 @@ def test_button_and_camera_topics(tmp_path):
     prov.commands = {"button/go": press}
     d = _disc(tmp_path, prov)
     topics = d.configs(DID)
-    button = topics[f"homeassistant/button/mova_local_{DID}_shadow_go/config"]
+    button = topics[f"homeassistant/button/pipe_dreame_{DID}_shadow_go/config"]
     assert button["command_topic"] == f"{BASE}/button/go/press" and button["payload_press"] == "press"
     assert "state_topic" not in button and "json_attributes_topic" not in button
-    camera = topics[f"homeassistant/camera/mova_local_{DID}_shadow_pic/config"]
+    camera = topics[f"homeassistant/camera/pipe_dreame_{DID}_shadow_pic/config"]
     assert camera["topic"] == f"{BASE}/camera/pic/image" and "state_topic" not in camera
     assert f"{BASE}/button/go/press" in d.routes(DID)
 
@@ -401,7 +401,7 @@ def test_route_reaches_the_robot_without_discovery_and_refuses_lan_peers(tls_fil
 
 
 def test_mqtt_provider_command_retries_once_after_a_rate_limit(monkeypatch):
-    from mova_local import discovery
+    from pipe_dreame import discovery
     monkeypatch.setattr(discovery, "RETRY_AFTER", 0)
     calls = []
 

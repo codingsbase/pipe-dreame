@@ -5,7 +5,7 @@ import json
 from conftest import DID, Client, http_request
 from test_cloud_api import CTRL, RESULT, app_ctx, ctrl, reply, run
 
-from mova_local import photos
+from pipe_dreame import photos
 
 PATH = "/file-bridge/user/getDeiviceFile"
 JPEG = b"\xff\xd8\xff\xe0" + b"photo-bytes"

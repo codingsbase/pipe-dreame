@@ -6,7 +6,7 @@ import copy
 
 import pytest
 
-from mova_local import mapdata, mapedit
+from pipe_dreame import mapdata, mapedit
 from test_mapedit import TAIL, edit_value
 from test_mapedit_p3 import env
 

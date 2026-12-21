@@ -11,8 +11,8 @@ import pytest
 from conftest import DID
 from test_cloud_api import app_ctx, ctrl, reply, run
 
-from mova_local import entities, tasks
-from mova_local.provider import Context
+from pipe_dreame import entities, tasks
+from pipe_dreame.provider import Context
 
 SMART_HOST = "SmartHost"
 
@@ -183,7 +183,7 @@ REFUSED = [
 @pytest.mark.parametrize("name,params", REFUSED)
 def test_refused_sends_nothing(name, params, caplog):
     ctx = FakeCtx({**SETTINGS, (4, 48): SHORTCUTS})
-    caplog.set_level("INFO", logger="mova_local.tasks")
+    caplog.set_level("INFO", logger="pipe_dreame.tasks")
     send(ctx, name, params)
     assert ctx.calls == []
     assert any("refused" in r.getMessage() for r in caplog.records)
@@ -206,7 +206,7 @@ def test_status_never_comes_from_params():
 
 def test_refusal_logs_no_values(caplog):
     ctx = FakeCtx()
-    caplog.set_level("INFO", logger="mova_local.tasks")
+    caplog.set_level("INFO", logger="pipe_dreame.tasks")
     send(ctx, "goto", {"x": 31337, "y": "secret-ish"})
     text = " ".join(r.getMessage() for r in caplog.records)
     assert "31337" not in text and "secret-ish" not in text
@@ -214,7 +214,7 @@ def test_refusal_logs_no_values(caplog):
 
 def test_non_zero_code_is_logged_not_raised(caplog):
     ctx = FakeCtx(result={"code": -1})
-    caplog.set_level("INFO", logger="mova_local.tasks")
+    caplog.set_level("INFO", logger="pipe_dreame.tasks")
     send(ctx, "goto", {"x": 0, "y": 1000})
     assert any("code" in r.getMessage() for r in caplog.records)
 
@@ -393,7 +393,7 @@ def test_genius_restored_over_a_stale_cache(monkeypatch, quick):
 def test_send_command_topic_and_shortcut_sensor(tls_files, tmp_path, monkeypatch):
     from test_seams import BASE, push, seam_ctx
 
-    from mova_local import commands, discovery
+    from pipe_dreame import commands, discovery
     monkeypatch.setattr(discovery, "TICK", 0.05)
     monkeypatch.setattr(commands, "REFRESH_DELAY", 0.05)
     monkeypatch.setattr(tasks, "CLEAN_PERIOD", 0.2)
@@ -401,7 +401,7 @@ def test_send_command_topic_and_shortcut_sensor(tls_files, tmp_path, monkeypatch
     async def go():
         async with seam_ctx(tls_files, tmp_path, [tasks.Tasks()]) as s:
             topic = f"{BASE}/vacuum/send_command"
-            config = f"homeassistant/sensor/mova_local_{DID}_shadow_shortcuts/config"
+            config = f"homeassistant/sensor/pipe_dreame_{DID}_shadow_shortcuts/config"
             await s.ha.until(lambda: any(topic in [t for t, _ in p.topics] for p in s.ha.subs))
             await push(s.c, ((4, 48), SHORTCUTS))
             await s.ha.until(lambda: config in s.ha.retained)

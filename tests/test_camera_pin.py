@@ -11,11 +11,11 @@ from types import SimpleNamespace
 import pytest
 from test_cloud_api import run
 
-from mova_local import camera, onboard, web
-from mova_local.broker import RobotOffline
-from mova_local.config import Config
-from mova_local.guard import INTERNAL, Denied, Guard
-from mova_local.store import Store
+from pipe_dreame import camera, onboard, web
+from pipe_dreame.broker import RobotOffline
+from pipe_dreame.config import Config
+from pipe_dreame.guard import INTERNAL, Denied, Guard
+from pipe_dreame.store import Store
 
 OLD, NEW = "2468", "1357"  # placeholders
 INGRESS = "172.30.32.2"

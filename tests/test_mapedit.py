@@ -11,13 +11,13 @@ from types import SimpleNamespace
 import pytest
 from conftest import DID
 
-from mova_local import frames, guard, mapedit, web
-from mova_local.frames import Frame
-from mova_local.guard import INTERNAL, Denied, Guard
-from mova_local.mapedit import MapEdit
-from mova_local.commands import RateLimited as mapedit_ratelimited
-from mova_local.mapvault import Vault
-from mova_local.store import Store
+from pipe_dreame import frames, guard, mapedit, web
+from pipe_dreame.frames import Frame
+from pipe_dreame.guard import INTERNAL, Denied, Guard
+from pipe_dreame.mapedit import MapEdit
+from pipe_dreame.commands import RateLimited as mapedit_ratelimited
+from pipe_dreame.mapvault import Vault
+from pipe_dreame.store import Store
 
 HOST, PORT = "192.0.2.10", 19980
 LIST_OBJ, ARCHIVE_OBJ = f"ali_dreame//{DID}/8", f"ali_dreame//{DID}/10"

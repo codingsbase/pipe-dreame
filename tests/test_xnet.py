@@ -12,8 +12,8 @@ import time
 
 import pytest
 
-from mova_local.hub import stun
-from mova_local.hub.xnet import __main__ as cli, client, info, wire, xntp
+from pipe_dreame.hub import stun
+from pipe_dreame.hub.xnet import __main__ as cli, client, info, wire, xntp
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from xnet_device import Device  # noqa: E402
@@ -235,7 +235,7 @@ ROOT = str(pathlib.Path(__file__).parent.parent)
 
 async def spawn(*args, stdin=None):
     return await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "mova_local.hub.xnet", *args, PK, DN, stdin=stdin,
+        sys.executable, "-m", "pipe_dreame.hub.xnet", *args, PK, DN, stdin=stdin,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, env={"PATH": os.defpath, "PYTHONPATH": ROOT})
 
 

@@ -1,6 +1,6 @@
 # Several robots on one add-on
 
-Every robot of a region dials the same cloud host name and port (for example `20000.mt.us.iot.mova-tech.com:19974`, PROTOCOL §1). A local DNS override can answer that name with one address only, so two add-ons cannot each take one robot. Instead, one add-on takes every robot: the MQTT listener keeps one slot per robot and tells them apart by DID, and by address while a robot's DID is still to be learned.
+Every robot of a region and vendor dials the same cloud host name and port (for example `10000.mt.eu.iot.dreame.tech:19973`; MOVA: `20000.mt.us.iot.mova-tech.com:19974`; PROTOCOL §1). A local DNS override can answer that name with one address only, so two add-ons cannot each take one robot. Instead, one add-on takes every robot: the MQTT listener keeps one slot per robot and tells them apart by DID, and by address while a robot's DID is still to be learned.
 
 ## Setting it up
 
@@ -8,7 +8,7 @@ Every robot of a region dials the same cloud host name and port (for example `20
 2. Add the other robots to `extra_robots` as a JSON list:
 
    ```json
-   [{"device_name": "MOVA V50 Ultra up", "device_ip": "192.168.1.51", "device_model": "mova.vacuum.r2582c"}]
+   [{"device_name": "Dreame X40 Ultra upstairs", "device_ip": "192.168.1.51", "device_model": "dreame.vacuum.r2449a"}]
    ```
 
    Keys: `device_name` and `device_ip` (required), `device_model` (default: the first robot's), `device_id`, `device_uid`, `mac`. Every robot needs its own `device_name`, since the entity ids come from it, and its own `device_ip`.

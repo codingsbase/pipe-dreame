@@ -7,7 +7,7 @@ from conftest import DID, Client, http_request
 from test_cloud_api import INTEGRATION, ROBOT_STATUS, SEND, api, app_ctx, command, ctrl, dumps, reply, run
 from test_frames import inflate, raw_frame, to_text
 
-from mova_local.forward import PATH_FILE, PATH_MAX
+from pipe_dreame.forward import PATH_FILE, PATH_MAX
 
 
 def saved_list(*maps):
@@ -114,7 +114,7 @@ def test_saved_map_is_the_current_map(tls_files, tmp_path):
 
 
 def frames_map_id(text):
-    from mova_local import frames
+    from pipe_dreame import frames
     return frames.decode(text).map_id
 
 
@@ -172,7 +172,7 @@ def test_live_tail_keys_logged_once_per_key_set_names_only(tls_files, tmp_path, 
                 await c.publish(ROBOT_STATUS, push(to_text(raw_frame(tail=json.dumps(tail).encode()))))
                 await ha.recv()
             ha.close()
-    with caplog.at_level("INFO", logger="mova_local.forward"):
+    with caplog.at_level("INFO", logger="pipe_dreame.forward"):
         run(go())
     lines = [r.getMessage() for r in caplog.records if "tail keys" in r.getMessage()]
     assert len(lines) == 2

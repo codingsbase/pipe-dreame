@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from mova_local import camera, takephoto
-from mova_local.guard import INTERNAL, Guard
-from mova_local.store import Store
+from pipe_dreame import camera, takephoto
+from pipe_dreame.guard import INTERNAL, Guard
+from pipe_dreame.store import Store
 
 PIN = "1234"
 DOCKED = {(2, 1): (13, 0), (3, 2): (1, 0), (4, 7): (0, 0)}  # charging completed, on the charger, no task
@@ -129,7 +129,7 @@ def test_button_and_send_command(tmp_path):
 
 
 def test_album_check_soon_moves_only_the_timer(tmp_path):
-    from mova_local import album
+    from pipe_dreame import album
     store = Store(tmp_path)
     ex = album.AlbumExport(None, Guard(store), store, tmp_path / "media", "ab" * 16, monotonic=lambda: 100.0)
     ex._next = 100.0 + 6 * 3600

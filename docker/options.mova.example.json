@@ -1,0 +1,18 @@
+{
+  "advertise_host": "192.168.1.10",
+  "tls_cert_file": "/ssl/chain.pem",
+  "tls_key_file": "/ssl/key.pem",
+  "device_ip": "192.168.1.50",
+  "mac": "",
+  "vendor": "mova",
+  "broker_port": 19974,
+  "device_model": "mova.vacuum.r2582a",
+  "device_name": "MOVA V50 Ultra",
+  "mqtt_host": "127.0.0.1",
+  "mqtt_port": 1883,
+  "mqtt_username": "pipe-dreame",
+  "mqtt_password": "change-me",
+  "entity_id_check": false,
+  "ha_url": "",
+  "ha_token": ""
+}

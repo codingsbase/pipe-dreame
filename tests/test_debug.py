@@ -8,7 +8,7 @@ import pytest
 from conftest import DID, http_request
 from test_cloud_api import app_ctx, ctrl, reply, run
 
-from mova_local import guard, web
+from pipe_dreame import guard, web
 
 LIC = {"vendor": "tx", "productKey": "PK0placeholder", "deviceName": "DN0placeholder",
        "deviceSecret": base64.b64encode(b"not-a-real-secret").decode()}  # built by code (PLAN §3 R6)

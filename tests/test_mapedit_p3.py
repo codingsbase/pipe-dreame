@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from mova_local import frames, mapedit
+from pipe_dreame import frames, mapedit
 from test_mapedit import TAIL, Env, b64, edit_value, frame
 
 P3 = {**TAIL,

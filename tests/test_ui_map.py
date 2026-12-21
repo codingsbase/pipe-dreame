@@ -1,4 +1,4 @@
-"""PHASE2 slice F8: the map page (mova_local/ui/map.*). Static checks (no external URL, no inline secret, no inline
+"""PHASE2 slice F8: the map page (pipe_dreame/ui/map.*). Static checks (no external URL, no inline secret, no inline
 script or style), every call maps to a route of mapedit.MapEdit, rooms.Rooms, the page's own provider or a named W
 route, with the route's method; the class X calls go through one function that sends the typed `confirm`; the
 page load only reads; the order/clear route is never referenced. Plus the page provider's /api/map geometry.
@@ -16,11 +16,11 @@ from types import SimpleNamespace
 import pytest
 from conftest import http_request
 
-from mova_local import cruise, frames, httpd, mapedit, rooms, settings, shortcuts, web
-from mova_local.frames import Frame
-from mova_local.mapvault import Vault
-from mova_local.store import Store
-from mova_local.ui import map as page
+from pipe_dreame import cruise, frames, httpd, mapedit, rooms, settings, shortcuts, web
+from pipe_dreame.frames import Frame
+from pipe_dreame.mapvault import Vault
+from pipe_dreame.store import Store
+from pipe_dreame.ui import map as page
 
 UI = Path(page.__file__).parent
 HTML = (UI / "map.html").read_text()
@@ -622,7 +622,7 @@ def test_api_map_lists_of_a_map_without_the_keys(tmp_path):
 
 
 def test_lists_are_none_when_the_current_value_is_unknown():
-    from mova_local import mapdata
+    from pipe_dreame import mapdata
     assert set(page.lists(mapdata.decode("not a tail")).values()) == {None}
     odd = page.lists(mapdata.decode({"ct": {"x": 1}, "sneak_areas": [{"id": 1, "roi": [0, 0, 1, 1, 2, 2], "type": 7}]}))
     assert odd["curtains"] is None and odd["low_lying"] is None and odd["walls"] == []
@@ -638,7 +638,7 @@ def test_carpet_cleanset_falls_back_to_the_live_frame_of_the_same_map(tmp_path):
 
 
 def test_furniture_is_passed_when_the_model_has_the_key(tmp_path, monkeypatch):
-    from mova_local import mapdata
+    from pipe_dreame import mapdata
     item = {"id": 0, "type": 2, "name": "Double bed", "room": 1, "w": 1500, "h": 2000, "x": 0, "y": 0, "angle": 0,
             "scale": 1, "edit_type": 0, "hidden": 0, "x0": -750, "y0": -1000, "x1": 750, "y1": 1000,
             "raw": [0, 2, 1, 1500, 2000, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]}  # slice F's item shape

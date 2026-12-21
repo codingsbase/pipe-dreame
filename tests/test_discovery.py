@@ -8,12 +8,12 @@ import pytest
 from conftest import DID, MODEL, UID, Client
 from test_cloud_api import CTRL, RESULT, ROBOT_STATUS, app_ctx, ctrl, dumps, reply, run
 
-from mova_local import discovery
-from mova_local import mqtt_codec as m
+from pipe_dreame import discovery
+from pipe_dreame import mqtt_codec as m
 
-BASE = f"mova_local/{DID}"
-SENSOR_CFG = f"homeassistant/sensor/mova_local_{DID}_antiscalant/config"
-BUTTON_CFG = f"homeassistant/button/mova_local_{DID}_reset_antiscalant/config"
+BASE = f"pipe_dreame/{DID}"
+SENSOR_CFG = f"homeassistant/sensor/pipe_dreame_{DID}_antiscalant/config"
+BUTTON_CFG = f"homeassistant/button/pipe_dreame_{DID}_reset_antiscalant/config"
 PRESS = f"{BASE}/button/reset_antiscalant/press"
 NEW_BUTTONS = ("voice_test_sound", "find_pet", "mop_again_dirty_areas", "cancel_mop_again", "skip_current_area")
 NEW_SENSORS = ("schedules", "extra_zone_status", "second_clean_status")
@@ -21,10 +21,10 @@ NEW_SENSORS = ("schedules", "extra_zone_status", "second_clean_status")
 
 def all_configs(did=DID):
     """The antiscalant pair plus the EXTRAS §4 buttons and sensors."""
-    return ({f"homeassistant/sensor/mova_local_{did}_antiscalant/config",
-             f"homeassistant/button/mova_local_{did}_reset_antiscalant/config"}
-            | {f"homeassistant/button/mova_local_{did}_{s}/config" for s in NEW_BUTTONS}
-            | {f"homeassistant/sensor/mova_local_{did}_{s}/config" for s in NEW_SENSORS})
+    return ({f"homeassistant/sensor/pipe_dreame_{did}_antiscalant/config",
+             f"homeassistant/button/pipe_dreame_{did}_reset_antiscalant/config"}
+            | {f"homeassistant/button/pipe_dreame_{did}_{s}/config" for s in NEW_BUTTONS}
+            | {f"homeassistant/sensor/pipe_dreame_{did}_{s}/config" for s in NEW_SENSORS})
 
 
 ALL_CFG = all_configs()
@@ -111,18 +111,18 @@ def test_extras_published_with_the_real_did(tls_files, tmp_path, caplog):
         async with ha_ctx(tls_files, tmp_path) as (ha, (app, c, aport, bport)):
             await ha.until(lambda: ha.retained.get(f"{BASE}/availability") == b"online")
             [conn] = ha.connects
-            assert (conn.client_id, conn.username, conn.has_password) == (f"mova_local_{DID}", "ha-user", True)
+            assert (conn.client_id, conn.username, conn.has_password) == (f"pipe_dreame_{DID}", "ha-user", True)
             assert (conn.will_topic, conn.will_message, conn.will_retain) == (f"{BASE}/availability", b"offline", True)
             # exactly the extras entities, nothing else (no self-test or factory-test entity, R12)
             assert config_topics(ha) == ALL_CFG
             sensor, button = json.loads(ha.retained[SENSOR_CFG]), json.loads(ha.retained[BUTTON_CFG])
-            assert sensor["unique_id"] == f"mova_local_{DID}_antiscalant"
+            assert sensor["unique_id"] == f"pipe_dreame_{DID}_antiscalant"
             assert sensor["state_topic"] == f"{BASE}/sensor/antiscalant/state" and sensor["unit_of_measurement"] == "%"
-            assert button["unique_id"] == f"mova_local_{DID}_reset_antiscalant"
+            assert button["unique_id"] == f"pipe_dreame_{DID}_reset_antiscalant"
             assert (button["command_topic"], button["payload_press"]) == (PRESS, "press")
             for cfg in (sensor, button):
                 assert cfg["availability_topic"] == f"{BASE}/availability"
-                assert cfg["device"]["identifiers"] == [f"mova_local_{DID}"] and cfg["device"]["model"] == MODEL
+                assert cfg["device"]["identifiers"] == [f"pipe_dreame_{DID}"] and cfg["device"]["model"] == MODEL
             assert all(p.retain for p in ha.pubs)
             assert [s.topics for s in ha.subs] == [tuple((t, 0) for t in PRESSES)]
             assert not any("unknown" in p.topic or b"unknown" in p.payload for p in ha.pubs)

@@ -7,8 +7,8 @@ import pytest
 from conftest import DID, http_request
 from test_cloud_api import app_ctx, ctrl, reply, run
 
-from mova_local import extras, httpd, web
-from mova_local.extras import ROOM, decode, encode, pack
+from pipe_dreame import extras, httpd, web
+from pipe_dreame.extras import ROOM, decode, encode, pack
 
 # EXTRAS §3.4 test vectors: (entry, encode arguments)
 V1 = ("1-1-08:30-0111110-1-0-20-297795617-0", dict(id=1, time="08:30", days=[1, 2, 3, 4, 5], enabled=True,

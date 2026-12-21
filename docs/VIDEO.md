@@ -1,4 +1,4 @@
-# mova-local: camera and local video hub (clean-room spec)
+# pipe-dreame: camera and local video hub (clean-room spec)
 
 Conventions, evidence tags, and placeholders: see `PROTOCOL.md` §0. Extra placeholders here: `<PIN>` the camera PIN set in the vendor app; `<PK>` / `<DN>` / `<SECRET>` the Tencent product key, device name and base64 device secret the user chooses for the local licence; `<HUB_IP>` the host that runs the local Tencent hub.
 
@@ -83,7 +83,7 @@ The loop runs while viewers poll. Constants [observed]:
 ### 5.1 Parts
 1. Robot: switched to vendor `tx` with our own licence (§5.2). Its Tencent SDK (`vm_tx`) then connects to the local hub instead of Tencent.
 2. Local Tencent hub on `<HUB_IP>`: a TLS-PSK MQTT broker, a responder, a STU server and an HTTP-FLV server (§5.3-5.6).
-3. An xp2p client: our own (`mova_local.hub.xnet`, stdlib only), or a user build of the C wrapper around Tencent's proprietary app-side library, which is never shipped (§5.6).
+3. An xp2p client: our own (`pipe_dreame.hub.xnet`, stdlib only), or a user build of the C wrapper around Tencent's proprietary app-side library, which is never shipped (§5.6).
 4. The add-on drives the robot's encoder (PIN, monitor start, keep-alive, end) and proxies the FLV to HA (§5.7).
 
 The hub can run beside the add-on (separate container or host, amd64) or inside it. The reference has an optional TLS-PSK broker in its image, but its live setup used a separate host [observed].
@@ -140,7 +140,7 @@ Responder (subscribes on loopback):
 - Self-check: `stun_local.py test` asserts a 56-byte reply and the forward rewrite [observed].
 
 ### 5.6 xp2p client and FLV server
-Our client, `python -m mova_local.hub.xnet` [observed; runs against the robot since 2026-12-05]:
+Our client, `python -m pipe_dreame.hub.xnet` [observed; runs against the robot since 2026-12-05]:
 - `live <xp2p_info> <agent_ip[:port]> [<PK> <DN>]`: `pull`, plus talk on the same connection; the hub's `/live.flv` runs this one. The robot seems to answer one connection at a time [inferred from the 08/12 run: with a pull running, the `talk` client ended with `sent=0 fails=0` after 10 s, which is its wait for the voice status, and second pulls stalled], so talk during video does not use `talk`. Each job on stdin is a u32 length and one whole FLV; its audio tags go out paced by their timestamps as chunks of a `POST /ipc.p2p.com/voice` on a new stream, and one line `talk sent=N fails=M status=C` comes back on stderr. This follows Tencent's client, run on 08/12 in a container with no network against the fake robot of `tests/xnet_device.py`, with `startAvRecvService` and two `runSendService` rounds in one `startService`: keepalive, video and each voice request took stream ids two apart in that order (3, 5, 7, 9, 11 in one run; 2, 4, 6, 8, 10 in another, where the first was a keepalive it closed at once), each voice stream ended with a frame of type 4 and no payload and no end chunk, and the video went on through both talks. Ours: voice on 7, 9, ... after the video's 5, closed with type 4 after a 1.5 s tail. On the robot (08/12, 0.3.11) talk sent this way played with `status=200` while the video went on.
 - `pull <xp2p_info> <agent_ip[:port]> [<PK> <DN>]`: FLV on stdout, logs on stderr; stops when stdout closes, on SIGTERM/SIGINT, when the robot ends the stream, after 15 s without data, or 1 s after the request when the robot has not answered it (`ANSWER_WAIT`, see §5.7). Its last stderr line gives the reason, the answer's status and the time to the first data. `talk <xp2p_info> <agent_ip[:port]> <file.flv|-> [<PK> <DN>]`: sends each FLV audio tag (paced by its timestamp for a file, as read for `-`), prints `sent=N fails=M`, exits 1 if any failed. `<PK> <DN>` default to `$XNET_PRODUCT_ID` / `$XNET_DEVICE_NAME`.
 - `xp2p_info` = `XP2P` + base64(byte-pair-swapped AES-128-CTR(peer name)) + `%` + SDK version; key and initial counter are the two halves of hex(HMAC-MD5(key=`<DN>`, msg=`<PK>`)). The peer name is base62 of 12 bytes: the robot's agent address and its own address (u16 port + IPv4 each). It is also the HTTP host `<peer>.xnet`.
@@ -189,7 +189,7 @@ Our client, `python -m mova_local.hub.xnet` [observed; runs against the robot si
 
 ### 5.8 Local gateway (option `hub_gateway`)
 Some robots will not start video until their SDK reaches the Tencent gateway (`ap-singapore.gateway.iotvideo.tencentcs.com`, HTTPS): the Dreame X50 Ultra EU does this ([PR #13](https://github.com/JustAnotherPU/mova-local-ha/pull/13)). The SDK has a plain-HTTP gateway mode, and the hub can switch it to that mode and answer it. Found in the V50's SDK (2.4.50) and run in an emulator with no network [observed]; run live on an X50 (fw 4.3.9_3128) with the Tencent gateway blocked [observed, PR #13], and on a Dreame X50 Master EU (`dreame.vacuum.r9434j`, fw `4.3.9_3872`) with `hub_gateway: on` (`configureP2P` accepted, `/v1/ntp` and `/v1/p2p/report` answered locally, real-time FLV streaming) [observed, PR #44].
-- `hub_gateway: on`: 2 s after the SDK's first time request (`$sys/operation`) or its subscription to `$video/down/service/<PK>/<DN>`, whichever comes first, the hub publishes `{"method":"configureP2P","clientToken":"mova-local","params":{"gatewayhost":"<HUB_IP>","gatewayprotocol":"http"}}` on `$video/down/service/<PK>/<DN>`, once per connection. The SDK answers `configureP2PReply` (code 0) on `$video/up/service/<PK>/<DN>`.
+- `hub_gateway: on`: 2 s after the SDK's first time request (`$sys/operation`) or its subscription to `$video/down/service/<PK>/<DN>`, whichever comes first, the hub publishes `{"method":"configureP2P","clientToken":"pipe-dreame","params":{"gatewayhost":"<HUB_IP>","gatewayprotocol":"http"}}` on `$video/down/service/<PK>/<DN>`, once per connection. The SDK answers `configureP2PReply` (code 0) on `$video/up/service/<PK>/<DN>`.
 - Never send it in the same burst as the SUBACK: the V50's `vm_tx` then segfaults on every start (its handler runs before its own setup is done) [observed in the emulator].
 - The SDK saves the setting (`/data/image/upload/tc_iot_video_cfg.conf` in the emulator) and uses it again after a restart, before it connects to MQTT [observed in the emulator; on the robot: unverified].
 - It then POSTs to `<HUB_IP>` port 80 (always 80 in this mode; behind a port forward the hub can listen elsewhere, `hub_gateway_port`). Bodies are base64 of AES-128-CBC (key = the first 16 characters of the device secret text, IV = sixteen ASCII `0`, zero padding). `X-TC-Signature` is an HMAC-SHA256 with the device secret text; the hub refuses a bad signature (401) and, with `device_ip` set, any other sender (403).
@@ -222,6 +222,6 @@ Some firmwares accept `vendor_lic` and keep `ali` (§5.2), so the Tencent path a
 
 ## Running the hub
 
-Near-live clips need only `ffmpeg`. Real-time video also needs the hub: turn on the `hub` option, or run it alone with `python -m mova_local.hub`. The hub has its own client for the robot's peer-to-peer video (`mova_local/hub/xnet`, no vendor library).
+Near-live clips need only `ffmpeg`. Real-time video also needs the hub: turn on the `hub` option, or run it alone with `python -m pipe_dreame.hub`. The hub has its own client for the robot's peer-to-peer video (`pipe_dreame/hub/xnet`, no vendor library).
 
 The hub listens on port 8883. If another add-on already uses that port, move it to another host port and set `hub_passthrough` to `host:port`; the hub then forwards that add-on's clients to it.

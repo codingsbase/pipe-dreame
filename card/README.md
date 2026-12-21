@@ -1,21 +1,21 @@
-# mova-glass-card
+# pipe-dreame-card
 
 A Lovelace card for a robot run by this add-on: the station with the robot docked or away, the floor plan with tappable rooms, a Drive tab with live video and a joystick, and the care and station state. It is one JavaScript file and one picture, with no build step.
 
-It reads the entities the add-on publishes (`<domain>.<entity_prefix>_<suffix>`), so it works with the `entity_prefix` of any robot the add-on runs, MOVA or Dreame. The station picture is the MOVA V50's whatever the model.
+It reads the entities the add-on publishes (`<domain>.<entity_prefix>_<suffix>`), so it works with the `entity_prefix` of any robot the add-on runs, Dreame or MOVA. Set `entity_prefix` to the slug of your robot's `device_name`; the default is `dreame_x40_ultra` (for the add-on's default device name "Dreame X40 Ultra"). The station picture is the MOVA V50's whatever the model (inherited from upstream; see Pictures below).
 
 ## Install
 
-1. Copy this `card/` folder to `/config/www/mova-glass/`. The card loads `station.png` from the folder it is served from, so keep the two files together.
-2. Settings > Dashboards > three-dot menu > Resources > Add resource: URL `/local/mova-glass/mova-glass-card.js?v=0.1.30`, type JavaScript module. Change `?v=` when you update the file, so browsers fetch the new one.
+1. Copy this `card/` folder to `/config/www/pipe-dreame-card/`. The card loads `station.png` from the folder it is served from, so keep the two files together.
+2. Settings > Dashboards > three-dot menu > Resources > Add resource: URL `/local/pipe-dreame-card/pipe-dreame-card.js?v=0.1.30`, type JavaScript module. Change `?v=` when you update the file, so browsers fetch the new one.
 3. Add a card with the YAML from `config.example.yaml`, then replace its `plan` with your own (below).
 
-The browser console shows `MOVA-GLASS-CARD 0.1.30` when it loaded.
+The browser console shows `PIPE-DREAME-CARD 0.1.30` when it loaded.
 
 Optional parts of the Drive tab:
 
 - Live video needs a camera entity, which the add-on does not create. Make one as in [docs/VIDEO.md §7](../docs/VIDEO.md) and set `camera_entity`.
-- Robot sound and talk call `rest_command.mova_listen` and `rest_command.mova_talk`. Add them with the package [docs/ha/mova_drive_audio.yaml](../docs/ha/mova_drive_audio.yaml). Without it, those buttons say "Not set up in Home Assistant".
+- Robot sound and talk call `rest_command.pipe_dreame_listen` and `rest_command.pipe_dreame_talk`. Add them with the package [docs/ha/pipe_dreame_drive_audio.yaml](../docs/ha/pipe_dreame_drive_audio.yaml). Without it, those buttons say "Not set up in Home Assistant".
 
 ## Floor plan
 
@@ -37,7 +37,7 @@ When the robot's map changes (another map id, or other rooms), the card shows "P
 
 | key | default | |
 |---|---|---|
-| `entity_prefix` | `mova_v50` | entities are `<domain>.<prefix>_<suffix>` |
+| `entity_prefix` | `dreame_x40_ultra` | entities are `<domain>.<prefix>_<suffix>` |
 | `entities` | | override single entities: `{battery_level: sensor.x}` (key = suffix, `""` for the vacuum) |
 | `camera_entity` | `camera.<prefix>_realtime` | live video on the Drive tab |
 | `plan` | required | output of `export_plan.py` |
@@ -55,4 +55,4 @@ The layout follows the card's size: tablet, phone in portrait or landscape, and 
 
 ## Pictures
 
-`station.png` is MOVA's product picture. It belongs to MOVA, not to this project, and the MIT licence does not cover it.
+`station.png` is MOVA's product picture (inherited from upstream). It belongs to MOVA, not to this project, and the MIT licence does not cover it. Replace it with your own picture of your station if you like; keep the file name `station.png` next to the card.

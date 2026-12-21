@@ -1,11 +1,11 @@
-# MOVA Local on plain Docker (docs/DOCKER.md). Run from this folder: docker compose up -d --build
+# Pipe Dreame on plain Docker (docs/DOCKER.md). Run from this folder: docker compose up -d --build
 services:
-  mova-local:
+  pipe-dreame:
     build:
       context: ..
       dockerfile: Dockerfile
-    image: mova-local:local
-    container_name: mova-local
+    image: pipe-dreame:local
+    container_name: pipe-dreame
     network_mode: host          # the robot dials the broker port on this host's LAN address
     restart: unless-stopped
     read_only: true
@@ -16,5 +16,5 @@ services:
     volumes:
       - ./data:/data            # options.json goes here; the add-on keeps its state next to it
       - ./ssl:/ssl:ro           # chain.pem and key.pem (chmod 600)
-      # - ./media:/media        # photo_export / album_export write under /media/mova
-      # - ./share:/share:ro     # voice packs in /share/mova-voices
+      # - ./media:/media        # photo_export / album_export write under /media/dreame
+      # - ./share:/share:ro     # voice packs in /share/dreame-voices

@@ -1,4 +1,4 @@
-# The root Dockerfile needs mova_local/ only.
+# The root Dockerfile needs pipe_dreame/ only.
 *
-!mova_local/
-mova_local/**/__pycache__
+!pipe_dreame/
+pipe_dreame/**/__pycache__

@@ -5,8 +5,8 @@ import zlib
 
 import pytest
 
-from mova_local import frames
-from mova_local.frames import Frame
+from pipe_dreame import frames
+from pipe_dreame.frames import Frame
 
 HEADER = "<HHBhhhhhhHHHhh"
 

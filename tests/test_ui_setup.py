@@ -1,4 +1,4 @@
-"""PHASE2 slice O4: the setup page (mova_local/ui/setup.*). Static checks as F8 (no external URL, no inline secret,
+"""PHASE2 slice O4: the setup page (pipe_dreame/ui/setup.*). Static checks as F8 (no external URL, no inline secret,
 no inline script or style), every call maps to an O3 route of onboard.Onboard or to a named W route, typed
 confirmations, GET-only page load, and recipes built only from the names and address they are given.
 
@@ -15,10 +15,10 @@ from types import SimpleNamespace
 import pytest
 from conftest import http_request
 
-from mova_local import httpd, onboard, web
-from mova_local.config import Config
-from mova_local.store import Store
-from mova_local.ui import setup as page
+from pipe_dreame import httpd, onboard, web
+from pipe_dreame.config import Config
+from pipe_dreame.store import Store
+from pipe_dreame.ui import setup as page
 
 UI = Path(page.__file__).parent
 HTML = (UI / "setup.html").read_text()

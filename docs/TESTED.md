@@ -2,6 +2,8 @@
 
 Version 0.3.12. Tested on one robot: MOVA V50 Ultra (`mova.vacuum.r2582a`), firmware 4.3.9.
 
+> **Note for Pipe Dreame:** this test log is upstream's. Every live test below ran on the MOVA V50 Ultra named above; the protocol code in this fork is unchanged from upstream. Pipe Dreame changes the defaults (Dreame X40 Ultra, `vendor: dreame`, `broker_port: 19973`, `/media/dreame/photos`, `/share/dreame-voices`), the names (`pipe_dreame`) and the documentation. Dreame robots use the same code path; the models upstream users reported working are listed in the [README](../README.md#faq), with links to the upstream issues.
+
 ## Versions 0.1.9 and 0.2.0
 
 Checked on the real robot through the add-on's own entities (versions 0.1.9 and 0.2.0), with its internet access blocked:

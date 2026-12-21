@@ -1,10 +1,10 @@
 # Running without the Supervisor (plain Docker)
 
-The add-on is the main way to run MOVA Local. If your Home Assistant has no Supervisor (Home Assistant Container or Core), or you want the server on another Linux machine, run the same code as a plain Docker container. The image is built from the [`Dockerfile`](../Dockerfile) at the root of this repository. There is no prebuilt image: you build it from the code you checked out, so you run what you read.
+The add-on is the main way to run Pipe Dreame. If your Home Assistant has no Supervisor (Home Assistant Container or Core), or you want the server on another Linux machine, run the same code as a plain Docker container. The image is built from the [`Dockerfile`](../Dockerfile) at the root of this repository. There is no prebuilt image: you build it from the code you checked out, so you run what you read.
 
 ## What changes without the Supervisor
 
-- **The page trusts loopback only.** Under the Supervisor, the ingress proxy and Home Assistant reach the page from `172.30.32.x`. On a plain Docker host those addresses can belong to any container, so without the Supervisor's token the add-on trusts them nowhere and never binds `172.30.32.1`. The image sets `MOVA_LOCAL_STANDALONE=1`, which lets loopback (`127.0.0.1`, `::1`) use the setup page. It accepts a request only when it names `127.0.0.1`, `localhost` or `[::1]` as its host, and a browser request only when it comes from that same page, so another web site can't use your browser to reach it. Open the page through an SSH tunnel: `ssh -L 8099:127.0.0.1:8099 you@server`, then `http://127.0.0.1:8099`. Do not set `SUPERVISOR_TOKEN` yourself, because that turns the Supervisor trust back on.
+- **The page trusts loopback only.** Under the Supervisor, the ingress proxy and Home Assistant reach the page from `172.30.32.x`. On a plain Docker host those addresses can belong to any container, so without the Supervisor's token the add-on trusts them nowhere and never binds `172.30.32.1`. The image sets `PIPE_DREAME_STANDALONE=1`, which lets loopback (`127.0.0.1`, `::1`) use the setup page. It accepts a request only when it names `127.0.0.1`, `localhost` or `[::1]` as its host, and a browser request only when it comes from that same page, so another web site can't use your browser to reach it. Open the page through an SSH tunnel: `ssh -L 8099:127.0.0.1:8099 you@server`, then `http://127.0.0.1:8099`. Do not set `SUPERVISOR_TOKEN` yourself, because that turns the Supervisor trust back on.
 - **Every program on the host can use the page,** and so can Home Assistant with all its custom integrations if it runs on the host network. The page has no password. Run the container only on a machine where you trust what runs there, and never put a reverse proxy in front of the page unless the proxy asks for its own login.
 - **Home Assistant and the MQTT broker must be on the same host,** on the host network: the page listens on `127.0.0.1` only, and the examples use `mqtt_host` `127.0.0.1`. A Home Assistant in a bridged container can't call the page (`rest_command`, live video). Point `mqtt_host` at the broker's address if it runs elsewhere.
 - **You write `options.json` by hand.** It goes in `data/options.json`. A key you leave out takes its default (every option is listed in [`addon/config.yaml`](../addon/config.yaml) and [docs/RULES.md](RULES.md) §2), and so does a new option after an update.
@@ -17,25 +17,29 @@ The add-on is the main way to run MOVA Local. If your Home Assistant has no Supe
 
 1. Clone the repository on the Docker host and go to `docker/`:
    ```
-   git clone https://github.com/JustAnotherPU/mova-local-ha
-   cd mova-local-ha/docker
+   git clone https://github.com/codingsbase/pipe-dreame
+   cd pipe-dreame/docker
    mkdir data ssl
    ```
-2. Copy an example to `data/options.json` and fill it in: [`options.example.json`](../docker/options.example.json) for MOVA, [`options.dreame.example.json`](../docker/options.dreame.example.json) for Dreame. `advertise_host` is this host's LAN address and `device_ip` the robot's.
+2. Copy an example to `data/options.json` and fill it in: [`options.example.json`](../docker/options.example.json) for Dreame (the default), [`options.mova.example.json`](../docker/options.mova.example.json) for MOVA. `advertise_host` is this host's LAN address and `device_ip` the robot's. A key you leave out takes its default, so `options.example.json` also works for another Dreame model once you set `device_model` and `device_name`.
 3. Put the certificate chain and key in `ssl/` as `chain.pem` and `key.pem` (see [addon/README.md](../addon/README.md)). `options.json` holds the MQTT password, so lock both down and give them to root. The container runs as root but without Linux capabilities, so it obeys file permissions like any other user:
    ```
    chmod 600 data/options.json ssl/key.pem
    sudo chown -R root:root data ssl
    ```
    With `dns` off you can run it as your own user instead: add `user: "1000:1000"` (your uid and gid) to `compose.yaml` and skip the `chown`.
-4. Set up DNS and the internet block for the robot as in [addon/README.md](../addon/README.md). On Dreame the name is `10000.mt.<region>.iot.dreame.tech`.
-5. Start it with `docker compose up -d --build`, then follow `docker logs -f mova-local`. The robot is connected when you see `robot online`.
+4. Set up DNS and the internet block for the robot as in [addon/README.md](../addon/README.md). On Dreame the name is `10000.mt.<region>.iot.dreame.tech` (port 19973); with `vendor: mova` it is `<shard>.mt.<region>.iot.mova-tech.com` (port 19974).
+5. Start it with `docker compose up -d --build`, then follow `docker logs -f pipe-dreame`. The robot is connected when you see `robot online`.
 
 The container uses the host's network, because the robot connects to this host's broker port. [`compose.yaml`](../docker/compose.yaml) runs it with a read-only file system, no Linux capabilities except binding port 53 (only needed with `dns` on), and `no-new-privileges`. The ports are the same as for the add-on (listed in addon/README.md under "Stopped by default").
 
 ## Dreame robots
 
-Set `vendor` to `dreame`, `broker_port` to `19973`, and `device_model` and `device_name` to your robot's. The model is in the vendor app under the robot's settings (for example `dreame.vacuum.r2449a`). The models users report working are listed in the [README](../README.md) FAQ. The project itself was tested only on a MOVA V50 Ultra. If the robot does not connect, the setup page's robot check names the port Dreame robots were seen to use.
+Dreame is the default: `vendor: dreame`, `broker_port: 19973`, `device_model: dreame.vacuum.r2449a` and `device_name: Dreame X40 Ultra`. Set `device_model` and `device_name` to your robot's. The model is in the vendor app under the robot's settings (for example `dreame.vacuum.r2449a`). The models users report working are listed in the [README](../README.md) FAQ. The protocol code was tested by upstream on a MOVA V50 Ultra; if the robot does not connect, the setup page's robot check names the port Dreame robots were seen to use and the DNS resolvers they fall back to.
+
+## MOVA robots
+
+Set `vendor` to `mova`, `broker_port` to `19974`, and `device_model` and `device_name` to your robot's (for the robot upstream tested: `mova.vacuum.r2582a`, `MOVA V50 Ultra`). [`options.mova.example.json`](../docker/options.mova.example.json) has these values. The MOVA DNS names are `<shard>.mt.<region>.iot.mova-tech.com` (port 19974; shard `20000`) and `<region>.iot.mova-tech.com`.
 
 ## Updating
 

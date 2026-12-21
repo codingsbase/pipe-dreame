@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from mova_local.guard import DEBUG, INTERNAL, RELAY, Denied, Guard
-from mova_local.store import Store
+from pipe_dreame.guard import DEBUG, INTERNAL, RELAY, Denied, Guard
+from pipe_dreame.store import Store
 
 DID = "1000000001"  # placeholder
 ORIGINS = [RELAY, DEBUG, INTERNAL]
@@ -457,8 +457,8 @@ def test_r12_factory_service_actions_denied(guard):
 
 import asyncio  # noqa: E402
 
-from mova_local import discovery as disc  # noqa: E402
-from mova_local.guard import TICKET_TTL, digest  # noqa: E402
+from pipe_dreame import discovery as disc  # noqa: E402
+from pipe_dreame.guard import TICKET_TTL, digest  # noqa: E402
 
 HOST, UPLOAD_PORT = "192.0.2.10", 19980  # RFC 5737 placeholder
 
@@ -1185,7 +1185,7 @@ def test_r20_config_tz_other_forms_denied(guard, params):
 
 
 def test_ticket_kinds_phase3():
-    from mova_local.guard import TICKET_KINDS
+    from pipe_dreame.guard import TICKET_KINDS
     assert {"pin", "shortcut", "multi_floor"} <= set(TICKET_KINDS)
 
 
@@ -1221,7 +1221,7 @@ def test_r13_cm_needs_an_empty_object_and_a_bounded_map_id(guard, body):
 # R21 album probe: the storage figure and the list request only; no file is ever requested
 
 def test_r21_album_storage_and_list_only(guard):
-    from mova_local import guard as guard_mod
+    from pipe_dreame import guard as guard_mod
     for origin in (INTERNAL, DEBUG):
         assert guard.check("get_file_memory", {}, origin) == {}
         got = guard.check("get_file_data", {"type": "list"}, origin)
@@ -1273,7 +1273,7 @@ def test_r22_index_allowed_internal_and_logged_without_pwd(aguard, tmp_path):
 def test_r22_index_once_per_ten_minutes(aguard, clock):
     aguard.check("action", upload(INDEX, aobj("json"), ALBUM_PWD), INTERNAL)
     clock.now += 599
-    from mova_local.guard import Throttled
+    from pipe_dreame.guard import Throttled
     with pytest.raises(Throttled):
         aguard.check("action", upload(INDEX, aobj("json"), ALBUM_PWD), INTERNAL)
     clock.now += 2
@@ -1281,7 +1281,7 @@ def test_r22_index_once_per_ten_minutes(aguard, clock):
 
 
 def test_r22_file_needs_the_last_index_and_three_tries_a_day(aguard, clock, tmp_path):
-    from mova_local.guard import Throttled
+    from pipe_dreame.guard import Throttled
     denied(aguard, "action", upload(SHOT, aobj(), ALBUM_PWD), INTERNAL, "R22")  # not listed yet
     assert aguard.issue_album(["20261207101500123.jpg", "../x.jpg", "a.png", "a" * 65 + ".jpg", 7, "p_1.gif"]) == {
         SHOT, "/data/fileManage/p_1.gif"}
@@ -1298,7 +1298,7 @@ def test_r22_file_needs_the_last_index_and_three_tries_a_day(aguard, clock, tmp_
 
 
 def test_r22_clock_set_back_counts_as_recent(aguard, clock):
-    from mova_local.guard import Throttled
+    from pipe_dreame.guard import Throttled
     aguard.check("action", upload(INDEX, aobj("json"), ALBUM_PWD), INTERNAL)
     clock.now -= 5000
     with pytest.raises(Throttled):

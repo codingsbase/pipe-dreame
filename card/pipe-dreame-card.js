@@ -1,0 +1,2017 @@
+// pipe-dreame-card: Home Assistant card for Dreame robot vacuums (pipe-dreame add-on). One file, no dependency.
+const VERSION = "0.1.30";
+
+const STYLE = `
+:host{display:block;height:100%}
+.screen{
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif; --num:ui-rounded,"SF Pro Rounded",var(--font);
+  --accent:#0A84FF; --green:#30D158; --red:#FF453A; --amber:#FF9F0A;
+  --label:#fff; --label2:rgba(255,255,255,.78); --label3:rgba(255,255,255,.66);
+  --txtsh:0 1px 2px rgba(0,0,0,.4);
+  /* Liquid Glass: clear glass on controls, regular glass on panels, a faint lensing rim; no painted bevels */
+  --g-fill:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 55%),linear-gradient(rgba(22,22,24,.38),rgba(22,22,24,.38));
+  --g-filter:blur(12px) saturate(1.8) brightness(1.04);
+  --g-shadow:inset 0 0 14px rgba(255,255,255,.05),0 1px 2px rgba(0,0,0,.14),0 10px 28px -6px rgba(0,0,0,.34);
+  --g-rim:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.16) 20%,rgba(255,255,255,.07) 50%,rgba(255,255,255,.16) 80%,rgba(255,255,255,.44) 100%);
+  --p-fill:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 45%),linear-gradient(rgba(22,22,24,.44),rgba(22,22,24,.44));
+  --p-filter:blur(34px) saturate(1.8) brightness(.96);
+  --p-shadow:inset 0 0 30px rgba(255,255,255,.04),0 1px 2px rgba(0,0,0,.14),0 30px 70px -18px rgba(0,0,0,.55);
+  --well-fill:rgba(118,118,128,.22);
+  --well-shadow:inset 0 0 0 .5px rgba(255,255,255,.06);
+  --sep:rgba(255,255,255,.12);
+  --fill:rgba(118,118,128,.18); --fill-on:rgba(255,255,255,.2); --on-shadow:inset 0 0 0 .5px rgba(255,255,255,.24),0 2px 10px rgba(0,0,0,.2);
+  --tint:rgba(0,113,227,.92); /* a step deeper than #0A84FF: white 13 px text reads 4.5:1 */
+  --co-fill:rgba(28,28,30,.62); --co-label:#fff; --co-label2:rgba(255,255,255,.78);
+  --r-filter:blur(12px) saturate(1.8) brightness(1.04);
+}
+/* day: the same glass with a light dim (the dark 38 % dim greys the dark labels on a beige floor); labels darker to keep 4.5:1 */
+.screen.day{
+  --accent:#007AFF; --green:#28B44C; --amber:#C77700;
+  --label:#16181d; --label2:rgba(22,24,29,.76); --label3:rgba(22,24,29,.66);
+  --txtsh:none;
+  --g-fill:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.08) 55%),linear-gradient(rgba(250,249,247,.42),rgba(250,249,247,.42));
+  --g-filter:blur(12px) saturate(1.5) brightness(1.04);
+  --g-shadow:inset 0 0 14px rgba(255,255,255,.3),0 1px 2px rgba(50,45,40,.1),0 10px 28px -6px rgba(50,45,40,.22);
+  --g-rim:linear-gradient(135deg,rgba(255,255,255,.95) 0%,rgba(255,255,255,.4) 20%,rgba(255,255,255,.18) 50%,rgba(255,255,255,.4) 80%,rgba(255,255,255,.8) 100%);
+  --p-fill:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 45%),linear-gradient(rgba(248,247,245,.5),rgba(248,247,245,.5));
+  --p-filter:blur(34px) saturate(1.5) brightness(1.02);
+  --p-shadow:inset 0 0 30px rgba(255,255,255,.2),0 1px 2px rgba(50,45,40,.1),0 30px 70px -18px rgba(50,45,40,.3);
+  --well-fill:rgba(118,118,128,.14);
+  --well-shadow:inset 0 0 0 .5px rgba(0,0,0,.04);
+  --sep:rgba(30,30,36,.12);
+  --fill:rgba(118,118,128,.12); --fill-on:rgba(255,255,255,.92); --on-shadow:0 1px 2px rgba(50,45,40,.08),0 3px 10px rgba(50,45,40,.12);
+  --tint:#0068da; /* white 13 px text on the iOS light blue is 4.0:1; this blue gives 5.2:1 */
+  --co-fill:rgba(255,255,255,.74); --co-label:#16181d; --co-label2:rgba(22,24,29,.72);
+  --r-filter:blur(12px) saturate(1.5) brightness(1.04);
+}
+/* lens refraction (SVG displacement): Chromium only, switched on by a class when the browser supports it */
+.screen.fx{--g-filter:url(#lensP) blur(12px) saturate(1.8) brightness(1.04);--r-filter:url(#lensR) blur(12px) saturate(1.8) brightness(1.04)}
+.screen.fx.day{--g-filter:url(#lensP) blur(12px) saturate(1.5) brightness(1.04);--r-filter:url(#lensR) blur(12px) saturate(1.5) brightness(1.04)}
+/* Reduce Transparency: solid fills, no blur (selectors outrank .screen.day and .screen.fx) */
+@media (prefers-reduced-transparency:reduce){
+  .screen.screen.screen{--g-fill:linear-gradient(#2c2c2e,#2c2c2e);--p-fill:linear-gradient(#1c1c1e,#1c1c1e);--co-fill:#2c2c2e;--g-filter:none;--p-filter:none;--r-filter:none}
+  .screen.screen.screen.day{--g-fill:linear-gradient(#f2f2f4,#f2f2f4);--p-fill:linear-gradient(#fbfbfc,#fbfbfc);--co-fill:#fff;--g-filter:none;--p-filter:none;--r-filter:none}
+  .lg.panel::before,.callout::before,.rl{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .rl{background:#fff}
+}
+/* Increase Contrast: stronger secondary labels, a solid rim, darker fills */
+@media (prefers-contrast:more){
+  .screen.screen.screen{--label2:rgba(255,255,255,.88);--label3:rgba(255,255,255,.74);--g-rim:linear-gradient(rgba(255,255,255,.75),rgba(255,255,255,.75));--fill:rgba(118,118,128,.34)}
+  .screen.screen.screen.day{--label2:rgba(22,24,29,.88);--label3:rgba(22,24,29,.8);--g-rim:linear-gradient(rgba(60,60,67,.5),rgba(60,60,67,.5));--fill:rgba(118,118,128,.24)}
+}
+*{box-sizing:border-box;margin:0;padding:0}
+.screen{position:relative;width:100%;height:100%;min-height:300px;overflow:hidden;font-family:var(--font);font-variant-numeric:tabular-nums;color:var(--label);-webkit-font-smoothing:antialiased;background:#1a140f;border-radius:var(--ha-card-border-radius,12px);-webkit-user-select:none;user-select:none}
+.screen.day{background:#d9cfc2}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus{outline:none}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled,.disabled{cursor:default}
+button:disabled{opacity:.45}
+svg.g{width:20px;height:20px;flex:none;fill:currentColor}
+.t{text-shadow:var(--txtsh)}
+.sending{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
+
+/* Liquid Glass: material on ::before, rim on ::after, so glass can sit on glass */
+.lg{position:relative;isolation:isolate;border-radius:999px}
+.lg::before{content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;
+  background:var(--g-fill);box-shadow:var(--g-shadow);-webkit-backdrop-filter:var(--g-filter);backdrop-filter:var(--g-filter)}
+.lg::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:3;background:var(--g-rim);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.lg.panel::before{background:var(--p-fill);box-shadow:var(--p-shadow);-webkit-backdrop-filter:var(--pf,var(--p-filter));backdrop-filter:var(--pf,var(--p-filter))}
+.lg.panel::after{opacity:.8}
+/* tiles inside the panel: flat Apple-style fills, no glass on glass */
+.lg.stile::before,.lg.nrow::before,.lg.scrow::before,.lg.empty::before,.lg.inset::before{background:var(--fill);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.lg.stile::after,.lg.nrow::after,.lg.scrow::after,.lg.empty::after,.lg.inset::after{display:none}
+.lg.round::before{-webkit-backdrop-filter:var(--r-filter);backdrop-filter:var(--r-filter)}
+.lg.tint{color:#fff}
+.lg.tint::before{background:linear-gradient(var(--tint),var(--tint));box-shadow:inset 0 0 14px rgba(255,255,255,.12),0 1px 2px rgba(0,0,0,.16),0 10px 28px -6px rgba(0,40,110,.45)}
+.well{position:absolute;inset:0;border-radius:999px;background:var(--well-fill);box-shadow:var(--well-shadow)}
+.lens{position:absolute;top:4px;bottom:4px;border-radius:999px;z-index:1;pointer-events:none}
+/* selection: neutral white, flat, no blur of its own */
+.lens::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--fill-on);box-shadow:var(--on-shadow)}
+.lens::after{display:none}
+
+.room{position:absolute;inset:0;z-index:0}
+.scene{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.first{position:absolute;inset:0 var(--sar,0px) 0 var(--sal,0px);z-index:1} /* the floor runs to the screen edge, the controls stay out of the iOS side insets (_full) */
+
+/* state, directly on the scene */
+.state{position:absolute;left:40px;top:30px;right:auto}
+.eyebrow{font-size:13px;font-weight:600;color:var(--label2);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.state h1{margin-top:6px;font-size:60px;line-height:1;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
+.state h1 .pc{font-family:var(--num);font-weight:300;margin-left:14px}
+.state h1 .pc u{text-decoration:none;font-size:.5em;font-weight:500;color:var(--label2);margin-left:4px}
+.state h1 .ttl.err{color:var(--red)}
+.batt{display:inline-block;width:34px;height:17px;margin-left:12px;vertical-align:8px;border-radius:5px;border:1.6px solid var(--label3);position:relative;padding:2px}
+.batt::before{content:"";display:block;height:100%;width:var(--bf,100%);border-radius:2.5px;background:var(--green)}
+.batt.low::before{background:var(--amber)}
+.batt::after{content:"";position:absolute;right:-5px;top:4.5px;width:2.5px;height:5px;border-radius:0 2px 2px 0;background:var(--label3)}
+.state p{margin-top:10px;font-size:17px;font-weight:500;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 13px;font-size:14px;font-weight:600;white-space:nowrap}
+
+/* the machine */
+.machine{position:absolute;left:0;top:0;width:336px;aspect-ratio:900/1085}
+.machine img{position:absolute;left:0;top:0;width:100%;height:100%}
+.machine .photo{filter:brightness(.80) contrast(1.06) saturate(.95)}
+.day .machine .photo{filter:brightness(.99) contrast(1.02)}
+.machine .shade{filter:brightness(0);opacity:.55;clip-path:inset(0 round 4%);
+  -webkit-mask-image:linear-gradient(115deg,transparent 28%,rgba(0,0,0,.55) 62%,#000 100%);mask-image:linear-gradient(115deg,transparent 28%,rgba(0,0,0,.55) 62%,#000 100%)}
+.day .machine .shade{opacity:.22}
+.machine .warm{filter:sepia(1) saturate(2.2) hue-rotate(-12deg) brightness(.95);mix-blend-mode:multiply;opacity:.30;clip-path:inset(0 round 4%);
+  -webkit-mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.4));mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.4))}
+.day .machine .warm{opacity:.06}
+.machine .refl{top:100%;transform:scaleY(-1);transform-origin:50% 50%;opacity:.36;filter:blur(2.5px) brightness(.7);
+  -webkit-mask-image:linear-gradient(0deg,rgba(0,0,0,.9),transparent 34%);mask-image:linear-gradient(0deg,rgba(0,0,0,.9),transparent 34%)}
+.day .machine .refl{opacity:.2;filter:blur(2.5px)}
+.contact{position:absolute;left:50%;bottom:-10px;width:118%;height:38px;transform:translateX(-50%);border-radius:50%;
+  background:radial-gradient(closest-side,rgba(8,5,3,.75),rgba(8,5,3,.25) 60%,transparent);filter:blur(7px)}
+.contact.tight{width:104%;height:22px;bottom:-13px;filter:blur(3.5px);background:radial-gradient(closest-side,rgba(6,4,2,.9),rgba(6,4,2,.4) 70%,transparent)}
+.day .contact{background:radial-gradient(closest-side,rgba(60,40,22,.42),rgba(60,40,22,.12) 60%,transparent)}
+.day .contact.tight{background:radial-gradient(closest-side,rgba(60,40,22,.55),transparent)}
+.occl{position:absolute;left:3%;right:3%;bottom:.6%;height:3.2%;z-index:2;pointer-events:none;mix-blend-mode:multiply;border-radius:0 0 30% 30%/0 0 60% 60%;
+  background:linear-gradient(180deg,rgba(0,0,0,0),rgba(40,30,22,.55))}
+.day .occl{background:linear-gradient(180deg,rgba(0,0,0,0),rgba(90,70,50,.35))}
+/* tank windows: smoked glass in the white body; the liquid has one fixed look per reported state, never a quantity */
+.tank{position:absolute;top:12.5%;height:19.5%;width:31%;border-radius:calc(var(--mw,336px)*.03);overflow:hidden;
+  background:linear-gradient(180deg,rgba(196,204,212,.5),rgba(226,231,236,.34));
+  box-shadow:inset 0 calc(var(--mw,336px)*.008) calc(var(--mw,336px)*.02) rgba(30,36,50,.32),0 0 0 1px rgba(255,255,255,.7)}
+.tank.dirty{left:16%}.tank.clean{left:53.5%}
+.liq{position:absolute;left:0;right:0;bottom:0;height:62%}
+.clean .liq{background:linear-gradient(180deg,rgba(150,205,240,.62),rgba(70,145,210,.84))}
+.dirty .liq{height:14%;background:linear-gradient(180deg,rgba(150,135,105,.8),rgba(95,82,62,.92))}
+.bag .liq{height:40%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .40 0 0 0 0 .37 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='80' height='80' filter='url(%23f)'/%3E%3C/svg%3E"),linear-gradient(180deg,#a9a299,#7d766c)}
+.tank.s-low .liq{height:14%}
+.tank.s-warn .liq{height:88%}
+.tank.s-off .liq,.tank.s-none .liq{display:none}
+/* dust bag and detergent pod sit behind the gold lid (detergent left, bag right): windows cut into it like the water tanks */
+.tank.det{left:7.5%;top:42%;width:25.5%;height:23%}
+.tank.bag{left:35.5%;top:42%;width:56.5%;height:23%}
+.det i:not(.ts){position:absolute;top:12%;width:36%;height:50%;border-radius:calc(var(--mw,336px)*.014);overflow:hidden;background:rgba(255,255,255,.35);box-shadow:inset 0 1px 3px rgba(30,36,50,.3)}
+.det i.a{left:9%}.det i.b{right:9%}
+.det i:not(.ts)::before{content:"";position:absolute;left:0;right:0;bottom:0;height:62%}
+.det i.a::before{background:linear-gradient(180deg,rgba(120,215,205,.75),rgba(25,150,140,.9))}
+.det i.b::before{background:linear-gradient(180deg,rgba(205,185,240,.75),rgba(135,105,205,.9))}
+.det.s-low i:not(.ts)::before{height:14%}
+.det.s-off i:not(.ts)::before,.det.s-none i:not(.ts)::before{display:none}
+.det i em{display:none}
+.liq::before{content:"";position:absolute;left:0;right:0;top:-1px;height:3px;border-radius:50%;background:rgba(255,255,255,.7)}
+.tank::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.5) 0 9%,transparent 10% 62%,rgba(255,255,255,.16) 63% 67%,transparent 68%)}
+/* status: one compact glass label per window, icon + word (+ the name when the station is big enough) */
+.ts{position:absolute;left:50%;bottom:calc(var(--mw,336px)*.022);transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:5px;max-width:calc(100% - 8px);
+  height:calc(var(--mw,336px)*.06);min-height:20px;padding:0 9px 0 7px;border-radius:999px;font-style:normal;white-space:nowrap;overflow:hidden;
+  font-size:clamp(10.5px,calc(var(--mw,336px)*.025),12px);font-weight:600;color:#16181d;letter-spacing:-.005em;
+  background:rgba(255,255,255,.82);-webkit-backdrop-filter:blur(12px) saturate(1.8);backdrop-filter:blur(12px) saturate(1.8);box-shadow:0 1px 3px rgba(20,24,30,.18)}
+.ts s{width:7px;height:7px;border-radius:50%;flex:none;background:#28B44C;text-decoration:none}
+.ts span{display:none;font-weight:500;color:rgba(22,24,29,.78)}
+.ts span::after{content:" ·"}
+.big .ts span{display:inline}
+.big .ts{gap:4px;padding:0 8px 0 6px}
+.tiny .ts{gap:0;padding:0 5px;min-height:18px;font-size:10px}.tiny .ts s{display:none} /* small phone: the word and the chip colour carry the state */
+.ts b{font-weight:700}
+.tank.s-low .ts,.tank.s-warn .ts,.tank.s-none .ts{background:rgba(255,179,64,.94);color:#2a1700}
+.tank.s-low .ts span,.tank.s-warn .ts span,.tank.s-none .ts span{color:rgba(42,23,0,.8)}
+.tank.s-low .ts s,.tank.s-warn .ts s,.tank.s-none .ts s{background:#2a1700}
+.tank.s-off .ts{background:rgba(236,236,240,.72)}
+.tank.s-off .ts s{background:rgba(22,24,29,.4)}
+.tank.s-warn,.tank.s-low,.tank.s-none{box-shadow:inset 0 calc(var(--mw,336px)*.008) calc(var(--mw,336px)*.02) rgba(30,36,50,.32),0 0 0 2px rgba(255,159,10,.85)}
+@media (prefers-reduced-transparency:reduce){.ts{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* the dock LED: a thin lit ring, no bloom */
+.halo{position:absolute;left:39.8%;top:71.2%;width:21%;height:3.8%;border-radius:50%;box-shadow:0 0 0 1.6px rgba(80,235,130,.95),0 0 6px rgba(60,220,110,.4)}
+.away .halo{left:43.5%;top:73.2%;width:13%;height:2.3%;box-shadow:0 0 0 1.3px rgba(80,235,130,.5)}
+.unav .halo{display:none}
+/* empty bay: a soft cue instead of a hole */
+.bayq{position:absolute;left:50%;top:83%;transform:translate(-50%,-50%);z-index:2;display:none;align-items:center;gap:6px;height:calc(var(--mw,336px)*.075);min-height:24px;padding:0 12px 0 10px;border-radius:999px;white-space:nowrap;overflow:hidden;
+  font-size:clamp(11px,calc(var(--mw,336px)*.028),14px);font-weight:600;color:#16181d;background:rgba(255,255,255,.8);
+  -webkit-backdrop-filter:blur(12px) saturate(1.8);backdrop-filter:blur(12px) saturate(1.8);box-shadow:0 1px 3px rgba(20,24,30,.14)}
+.bayq svg.g{width:1.15em;height:1.15em}
+.away:not(.unav) .bayq{display:flex}
+@media (prefers-reduced-transparency:reduce){.bayq{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
+.ground{position:absolute;pointer-events:none;transform:translateX(-50%)}
+.ground::before{content:"";position:absolute;left:-7%;right:-7%;top:-12px;height:50px;border-radius:50%;background:radial-gradient(closest-side,rgba(5,3,2,.62),rgba(5,3,2,.22) 62%,transparent);filter:blur(6px)}
+.ground::after{content:"";position:absolute;left:1%;right:1%;top:-2px;height:22px;border-radius:50%;background:radial-gradient(closest-side,rgba(5,3,2,1),rgba(5,3,2,.7) 55%,transparent);filter:blur(2.5px)}
+.day .ground::before{background:radial-gradient(closest-side,rgba(70,48,26,.42),rgba(70,48,26,.14) 62%,transparent)}
+.day .ground::after{background:radial-gradient(closest-side,rgba(60,40,22,.7),rgba(60,40,22,.25) 60%,transparent)}
+.stacts{position:absolute;display:flex;gap:10px;justify-content:center;transform:translateX(-50%)}
+.stacts .cap{height:44px;padding:0 15px 0 12px;font-size:14px}
+.stacts svg.g{width:17px;height:17px}
+
+/* the one control dock */
+.dock{position:absolute;left:24px;right:24px;bottom:20px;height:98px;border-radius:49px;display:flex;align-items:center;gap:14px;padding:0 20px 0 18px}
+.dock .vsep{width:1px;align-self:stretch;margin:22px 4px;background:var(--sep);flex:none}
+.row{display:flex;align-items:center;gap:12px;flex:none}
+.start{text-align:left;display:flex;align-items:center;gap:12px;height:64px;width:256px;padding:0 22px 0 10px;min-width:0}
+.start .orb{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.22)}
+.start .tx{min-width:0}
+.start b{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.1}
+.start small{display:block;font-size:13px;font-weight:500;color:#fff;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rbtn{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;flex:none}
+.rbtn svg.g{width:22px;height:22px}
+.seg{position:relative;height:52px;display:flex;padding:4px;flex:none}
+.seg button{position:relative;z-index:2;font-size:14.5px;font-weight:600;color:var(--label2);padding:0 15px;white-space:nowrap;min-height:44px}
+.seg button.on{color:var(--label);font-weight:700}
+.seg button:disabled{opacity:.5}
+.slider{position:relative;flex:1;min-width:0;padding:0 4px;touch-action:none}
+.slider.disabled{opacity:.45}
+.shead{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:600;color:var(--label2);margin:0 2px 9px}
+.shead b{color:var(--label);font-size:15px;font-weight:700}
+.track{position:relative;height:18px;margin:0 12px;cursor:pointer}
+.track::after{content:"";position:absolute;left:-12px;right:-12px;top:-14px;bottom:-14px}
+.track .well{inset:0}
+.fillv{position:absolute;left:0;top:4px;bottom:4px;border-radius:999px;background:#fff}
+.day .fillv{background:#2c2f36}
+.dt{position:absolute;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--label3);z-index:1}
+.thumb{position:absolute;top:50%;width:44px;height:28px;margin:-14px 0 0 -22px;z-index:2;border-radius:999px;background:#fff;box-shadow:0 .5px 1px rgba(0,0,0,.14),0 4px 12px rgba(0,0,0,.3)}
+.ticks{position:relative;height:16px;margin:8px 12px 0;font-size:12.5px;font-weight:600;color:var(--label3)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.ticks .on{color:var(--label)}
+.day .ticks,.day .shead{color:var(--label2)} .day .ticks .on{color:var(--label)}
+.screen:not(.day) .dock .rbtn{color:#fff}
+/* medium width: the dock takes two rows */
+.mid .dock{height:auto;flex-wrap:wrap;border-radius:36px;padding:14px 18px;row-gap:12px}
+.mid .dock .vsep.v2{display:none}
+.mid .dock .seg.mode{order:5;flex:1 1 100%;justify-content:space-between}
+.mid .dock .seg.mode button{flex:1}
+.mid .ptabs svg.g{display:none}
+.mid .ptabs button{padding:0 12px}
+.mid .dnd{padding:0 11px 0 10px}
+/* iPhone Duo open screen (both sides >= 600 px, under 1000 wide): the desktop layout, tightened */
+.compact .state h1{font-size:48px}.compact:not(.tall) .state h1{font-size:42px}
+.compact .state p,.compact:not(.tall) .state h1{white-space:normal} /* wrap rather than run under the panel; _update() re-lays out when the height changes */
+.compact .ts{font-size:11px}
+.compact .ring{width:72px;height:72px}.compact .ring b{font-size:22px}.compact .rname{font-size:12.5px}
+.compact .joy{width:132px;height:132px}.compact .dside{width:150px}.compact .dgrid{gap:14px}
+/* 0.1.17: Duo open on its side: a smaller panel header and station buttons sized to the column, so the station can grow */
+.compact:not(.tall) .phead{height:42px}
+.compact:not(.tall) .ptabs{height:42px}
+.compact:not(.tall) .ptabs button{min-height:34px;height:34px;padding:0 11px;font-size:13.5px}
+.compact:not(.tall) .dnd{height:38px;font-size:12.5px}
+.compact:not(.tall) .stacts{gap:8px}
+.compact:not(.tall) .stacts .cap{height:40px;padding:0 13px 0 11px;font-size:13.5px}
+.compact:not(.tall) .stile{height:68px;padding:11px 14px} /* both rows of station tiles whole without scrolling */
+/* 0.1.18: the plan fills the panel; the room callout replaces the footer line (_callout) */
+.compact:not(.tall) .pane.map{top:66px}
+.compact:not(.tall) .callout{height:52px}
+.pfoot.under{visibility:hidden}
+.stacts.noicon svg.g{display:none} /* still too wide for the column: the words alone */
+.compact.zoning .pfoot span:last-child{display:none} /* the zone hint needs the whole footer, as on the phone */
+/* portrait: state and station on top, the panel full width under them */
+.tall .main{left:16px;right:16px} /* in CSS, not only inline: the plan is drawn once before _layout(), and 648 px would leave it no width */
+.tall .dock{left:16px;right:16px;padding:14px;gap:12px}
+/* 0.1.16: on a tablet the panel and the bar run on under the iOS side column to the screen edge; the panel's header row
+   (tabs, quiet hours) keeps clear of the clock at the top of the column. The rest of the layout is measured without it (_full) */
+.screen:not(.phone):not(.tall) .main{right:calc(24px - var(--sar,0px))}
+.screen:not(.phone):not(.tall) .dock{left:calc(24px - var(--sal,0px));right:calc(24px - var(--sar,0px))}
+.screen:not(.phone):not(.tall) .phead{padding-right:var(--sar,0px)}
+.tall .dock .row{gap:8px}.tall .dock .vsep{display:none} /* room for the suction ticks */
+.tall .dock .rbtn{width:52px;height:52px}
+.tall .start{width:226px;padding-right:14px}
+.phone.narrow .rbtn{width:52px;height:52px}
+.phone.narrow .start{padding-right:14px}
+
+/* right half: one panel, tabs on top */
+.main{position:absolute;left:648px;right:24px;top:24px;bottom:136px;border-radius:38px;padding:16px}
+.phead{display:flex;justify-content:space-between;align-items:center;height:48px;gap:10px}
+.ptabs{height:48px;min-width:0}
+.ptabs button{min-height:40px;height:40px}
+.ptabs button{display:flex;align-items:center;gap:7px;padding:0 16px 0 13px;font-size:15px}
+.ptabs svg.g{width:18px;height:18px}
+.dnd{height:44px;padding:0 13px 0 11px;font-size:13px;gap:7px;color:var(--label2);flex:none}
+.dnd svg{width:14px;height:14px}
+.dnd b{color:var(--label);font-weight:650}
+.dnd.off{opacity:.55}
+.dnd.off b{text-decoration:line-through;text-decoration-thickness:1px}
+.ptitle{display:none}
+.pane{display:none;position:absolute;left:16px;right:16px;top:76px;bottom:16px}
+.tab-map .pane.map,.tab-drive .pane.drive,.tab-shortcuts .pane.shorts,.tab-care .pane.care{display:block}
+.pane.care,.pane.shorts{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.pane.care::-webkit-scrollbar,.pane.shorts::-webkit-scrollbar{display:none}
+
+/* map: the plan is a lit model on the glass, no box */
+.planwrap{position:absolute;left:0;right:0;top:0;bottom:40px}
+.plan{position:absolute;touch-action:none}
+.plan canvas{position:absolute;display:block;pointer-events:none}
+.screen:not(.day) .plan canvas.house{filter:brightness(.97) contrast(1.03)}
+.plan .glow{position:absolute;inset:-6%;border-radius:40px;pointer-events:none;background:radial-gradient(closest-side,rgba(255,236,205,.16),rgba(255,236,205,0));filter:blur(10px)}
+.day .plan .glow{display:none}
+.plan>svg{position:absolute;left:0;top:0;overflow:visible;cursor:pointer}
+.zoning .plan>svg{cursor:crosshair}
+.sel{fill:none;stroke:rgba(255,255,255,.95);stroke-width:1.6;filter:drop-shadow(0 0 2px rgba(10,132,255,1)) drop-shadow(0 0 8px rgba(10,132,255,.8))}
+.cur{fill:rgba(10,132,255,.12);stroke:rgba(120,190,255,.9);stroke-width:1.2;stroke-dasharray:5 4}
+.zone{fill:rgba(10,132,255,.16);stroke:#fff;stroke-width:1.6;stroke-dasharray:6 4;filter:drop-shadow(0 0 3px rgba(10,132,255,.9))}
+.anchor{fill:#fff;stroke:var(--accent);stroke-width:3}
+.lbls{position:absolute;left:0;top:0;pointer-events:none}
+.rl{position:absolute;transform:translate(-50%,-50%);height:22px;padding:0 9px;border-radius:999px;display:flex;align-items:center;white-space:nowrap;
+  font-size:12px;font-weight:650;letter-spacing:.005em;color:#1d2026;background:rgba(255,255,255,.84);
+  -webkit-backdrop-filter:blur(12px) saturate(1.8);backdrop-filter:blur(12px) saturate(1.8);box-shadow:0 1px 3px rgba(40,30,20,.22)}
+.rl.v{transform:translate(-50%,-50%) rotate(-90deg)}
+.rl.done::after{content:"";width:6px;height:6px;border-radius:50%;margin-left:6px;background:var(--green)}
+.rl.cur{background:#0068da;color:#fff;box-shadow:0 1px 3px rgba(0,30,80,.3)}
+.callout{position:absolute;display:none;align-items:center;gap:10px;height:56px;padding:0 6px 0 16px;border-radius:999px;color:var(--co-label);white-space:nowrap;z-index:4;max-width:calc(100% + 12px)}
+.callout.on{display:flex}
+.callout::before{background:linear-gradient(var(--co-fill),var(--co-fill))!important;-webkit-backdrop-filter:blur(30px) saturate(1.8)!important;backdrop-filter:blur(30px) saturate(1.8)!important}
+.callout .ct{min-width:0}
+.callout b{display:block;font-size:15.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.callout small{display:block;font-size:12.5px;font-weight:500;color:var(--co-label2);overflow:hidden;text-overflow:ellipsis}
+.callout .go{height:44px;padding:0 18px;font-size:15px;font-weight:700;flex:none}
+.callout .x{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--co-label2)}
+.maptools{position:absolute;display:flex;flex-direction:column;gap:10px;z-index:3}
+.maptools .rbtn{width:46px;height:46px}
+.maptools .rbtn svg.g{width:19px;height:19px}
+.maptools .rbtn[aria-pressed="true"]{color:var(--label)}
+.maptools .rbtn[aria-pressed="true"]::before{background:var(--fill-on);box-shadow:var(--on-shadow)}
+.volpop{position:absolute;display:none;align-items:center;gap:12px;height:56px;padding:0 18px;border-radius:28px;z-index:5;width:260px}
+.volpop.on{display:flex}
+.volpop span{font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap}
+.volpop b{font-family:var(--num);font-size:14px;font-weight:700;width:34px;text-align:right}
+.volpop input{flex:1;min-width:0;height:44px;accent-color:var(--accent);background:transparent}
+.banner{position:absolute;left:50%;top:0;transform:translateX(-50%);height:30px;padding:0 14px;font-size:12.5px;font-weight:650;display:none;align-items:center;gap:6px;z-index:4;color:#fff}
+.banner.on{display:flex}
+.banner{white-space:nowrap}
+.phone .banner .more{display:none}
+.banner{color:#2a1700}
+.banner::before{background:linear-gradient(rgba(255,179,64,.94),rgba(255,179,64,.94))!important} /* dark text on amber: white on amber is about 3:1 */
+.hint{position:absolute;left:50%;top:0;transform:translateX(-50%);font-size:13px;font-weight:600;color:var(--label2);display:none;white-space:nowrap}
+.zoning .hint{display:block}
+.pfoot{position:absolute;left:6px;right:6px;bottom:0;height:34px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:500;color:var(--label2)}
+.pfoot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfoot b{color:var(--label);font-weight:650}
+.setup{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:15px;line-height:1.5;color:var(--label2)}
+.setup b{color:var(--label)}
+
+/* drive */
+.drv{position:absolute;inset:0;display:flex;flex-direction:column}
+.cam{position:relative;flex:1 1 auto;min-height:120px;max-height:56%;border-radius:24px;overflow:hidden;background:#0d0b0a;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
+.cam .poster{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:radial-gradient(80% 70% at 50% 40%,rgba(80,90,110,.35),rgba(10,12,16,.9)),#0d0f13;color:rgba(255,255,255,.7);font-size:13px;font-weight:500}
+.cam .poster .lg{color:#fff;height:48px;padding:0 20px 0 16px;font-size:15px;font-weight:700}
+.cam .stream{position:absolute;inset:0}
+.cam .stream:empty{display:none}
+.cam .stream>:not(.lg){width:100%;height:100%;object-fit:cover;display:block}
+.live{position:absolute;left:14px;top:14px;height:30px;padding:0 13px 0 11px;font-size:13px;font-weight:700;color:#fff;display:flex;align-items:center;gap:7px;z-index:2}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--red)}
+.camx{position:absolute;right:12px;top:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;z-index:2}
+.cbtn{position:absolute;bottom:12px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;z-index:2}
+.cbtn.s{left:calc(50% - 78px)}.cbtn.m{left:calc(50% - 22px);touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.cbtn.p{left:calc(50% + 34px)}
+.cbtn[aria-pressed="true"]::before{background:rgba(255,255,255,.34)}
+.cbtn.m[aria-pressed="true"]::before{background:var(--red)}
+.cbtn:disabled{opacity:.45}
+.cbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.camn{position:absolute;left:50%;bottom:66px;transform:translateX(-50%);max-width:calc(100% - 24px);height:30px;padding:0 13px;font-size:13px;font-weight:600;color:#fff;display:flex;align-items:center;white-space:nowrap;z-index:2}
+.camn:empty{display:none}
+.dgrid{display:flex;align-items:center;gap:18px;margin-top:18px;flex:none}
+.joy{position:relative;width:150px;height:150px;flex:none;border-radius:50%;touch-action:none;cursor:grab}
+.joy .well{border-radius:50%}
+.joy svg.chev{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--label3);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;z-index:1;pointer-events:none}
+.joy svg.chev .lit{stroke:var(--label)}
+.joy .puck{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;z-index:2;pointer-events:none}
+.joy.disabled{opacity:.45;cursor:default}
+.day .joy .puck::before{background:rgba(255,255,255,.86)!important}
+.dside{display:flex;flex-direction:column;gap:12px;width:172px;flex:none}
+.dside .seg{height:52px}
+.dside .seg button{flex:1;padding:0 8px;font-size:14.5px}
+.stop{height:48px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:16px;font-weight:700}
+.stop i{width:13px;height:13px;border-radius:3px;background:var(--red)}
+.inset{position:relative;flex:1;height:172px;border-radius:24px;min-width:0}
+.inset canvas{position:absolute;left:8px;top:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+
+/* care + shortcuts */
+.ctitle{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:4px 6px 12px}
+.ctitle b{font-size:19px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.ctitle span{font-size:13.5px;font-weight:500;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rings{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ring{position:relative;width:88px;height:88px;margin:0 auto}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:6.5;stroke-linecap:round}
+.ring .bgc{stroke:rgba(255,255,255,.14)}
+.day .ring .bgc{stroke:rgba(40,30,20,.1)}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--num);font-size:26px;font-weight:700;letter-spacing:-.03em}
+.ring b u{text-decoration:none;font-size:.5em;font-weight:600;color:var(--label2);margin-left:1px}
+.rname{text-align:center;font-size:13.5px;font-weight:600;color:var(--label2);margin-top:10px;white-space:nowrap}
+.rhrs{text-align:center;font-size:12px;font-weight:500;color:var(--label3);margin-top:2px;white-space:nowrap}
+.stiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.stile{border-radius:22px;padding:14px 14px 14px;height:92px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.stile b{font-family:var(--num);font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.stile b i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--green)}
+.stile.warn b i{background:var(--amber)}
+.stile.off b i{background:var(--label3)}
+.stile span{font-size:13px;font-weight:600;color:var(--label2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nlist{display:flex;flex-direction:column;gap:10px}
+.nrow{display:flex;align-items:center;gap:14px;min-height:60px;border-radius:30px;padding:8px 20px}
+.nrow .dot{width:10px;height:10px;border-radius:50%;flex:none;background:currentColor}
+.nrow div{flex:1;min-width:0}
+.nrow b{display:block;font-size:16px;font-weight:700}
+.nrow small{display:block;font-size:13px;font-weight:500;color:var(--label2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shlist{display:flex;flex-direction:column;gap:12px}
+.scrow{display:flex;align-items:center;gap:18px;min-height:84px;border-radius:30px;padding:12px 14px 12px 22px}
+.sct{flex:1;min-width:0}
+.sct b{display:block;font-size:19px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sct small{display:block;font-size:13.5px;font-weight:500;color:var(--label2);margin-top:4px}
+.play{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none}
+.empty{border-radius:30px;padding:28px 26px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.empty b{font-size:19px;font-weight:700}
+.empty span{font-size:14px;font-weight:500;color:var(--label2);line-height:1.45}
+.sched{display:flex;align-items:center;gap:8px;margin:16px 6px 4px;font-size:14.5px;color:var(--label2);font-weight:500}
+.sched svg.g{width:17px;height:17px}
+.sched b{color:var(--label);font-weight:650}
+.phsh{display:none}
+
+/* phone tab bar */
+.tabbar{display:none}
+.phone .state{left:22px;right:22px;top:16px}
+.phone .eyebrow{display:none}
+.phone .state h1{font-size:44px;margin-top:0}
+.phone .state h1 .pc{margin-left:10px}
+.phone .batt{width:28px;height:14px;vertical-align:7px;margin-left:8px}
+.phone .batt::after{top:3.5px;height:4px}
+.phone .state p{font-size:15px;margin-top:8px}
+.phone .stacts{gap:8px}
+.phone .stacts .cap{padding:0 13px 0 10px;font-size:13.5px}
+.phone .main{display:none}
+.phone .dock{left:16px;right:16px;top:auto;bottom:96px;height:auto;flex-direction:column;align-items:stretch;gap:16px;padding:0;border-radius:0}
+.phone .dock::before,.phone .dock::after,.phone .dock .vsep{display:none}
+.phone .dock .row{gap:10px}
+.phone .start{flex:1;width:auto;height:60px}
+.phone .seg.mode{height:52px}
+.phone .seg.mode button{flex:auto;padding:0 6px;font-size:13px}
+.phone .slider{padding:0 2px}
+.phone.day .dock{--label2:rgba(22,24,29,.92);--label3:rgba(22,24,29,.88)} /* no glass under the phone controls: the floor is the backdrop */
+/* short landscape phone (iPhone Duo outer screen on its side): station in a left column, controls in a right one */
+.phone.land .dock{left:39%}
+.phone.land .dock .rbtn{width:52px;height:52px}.phone.land .start{padding-right:14px} /* as .narrow: "Whole house · 9 rooms" fits at 620 px */
+.phone.land .ts{font-size:11px}
+.low .state p,.low .state h1{white-space:normal} /* iPhone on its side: the header keeps to the station column, clear of the station buttons above Start */
+/* landscape phone tabs. map: the plan is narrow and centred, so its callout band shares the title row (kept between title and chip by _callout) */
+.phone.land .pane.map{top:14px}.phone.land .phead{position:relative;z-index:5}.phone.land .callout{max-width:none}
+.phone.low .planwrap{bottom:0}.phone.low .pfoot{right:auto;max-width:34%} /* iPhone: the footer sits beside the plan */
+/* drive: one row of controls under the camera; on the iPhone, camera left and controls right. All above the tab bar */
+.phone.land .dgrid{flex-wrap:nowrap}.phone.land .dside{flex:0 0 150px;min-width:0}.phone.land .inset{flex:1 1 0;height:132px}
+.phone.low .drv{flex-direction:row;align-items:center;gap:14px}.phone.low .cam{max-height:none;align-self:stretch}
+.phone.low .dgrid{margin-top:0}.phone.low .inset{flex:0 0 140px;height:150px}
+.phone .tabbar{display:flex;position:absolute;left:16px;right:16px;bottom:16px;height:64px;padding:4px;z-index:6}
+.tab{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--label);min-width:0}
+.tab svg.g{width:24px;height:24px}
+.tab.on{color:var(--label);font-weight:700}
+.phone.pt-map .main,.phone.pt-drive .main,.phone.pt-care .main{display:block;left:8px;right:8px;top:8px;bottom:92px;border-radius:30px;padding:14px}
+.phone.pt-map .state,.phone.pt-map .machine,.phone.pt-map .stacts,.phone.pt-map .dock,.phone.pt-map .ground,
+.phone.pt-drive .state,.phone.pt-drive .machine,.phone.pt-drive .stacts,.phone.pt-drive .dock,.phone.pt-drive .ground,
+.phone.pt-care .state,.phone.pt-care .machine,.phone.pt-care .stacts,.phone.pt-care .dock,.phone.pt-care .ground{display:none}
+.phone .ptabs{display:none}
+.phone .ptitle{display:block;font-size:28px;font-weight:700;letter-spacing:-.02em;padding-left:6px}
+.phone .pane{top:66px;left:14px;right:14px;bottom:14px}
+.phone .maptools{gap:8px}
+.phone .maptools .rbtn{width:44px;height:44px}
+.phone .pfoot span:last-child{display:none}
+.phone .callout{height:52px}
+.phone .callout b{font-size:15px}
+.phone .callout .go{height:44px;padding:0 16px}
+.phone .rings{grid-template-columns:repeat(3,1fr);row-gap:14px}
+.phone .ring{width:76px;height:76px}
+.phone .ring b{font-size:22px}
+.phone .phsh{display:block}
+.phone .dgrid{flex-wrap:wrap;gap:12px;justify-content:center}
+.phone .dgrid{flex-wrap:wrap;row-gap:14px}
+.phone .inset{flex:1 1 100%;height:150px}
+.phone .joy{width:132px;height:132px}
+.phone .dside{width:auto;flex:1;min-width:150px}
+/* cover: the folded iPhone Duo's outer screen held upright. iOS keeps its camera and clock in the top right corner (--sar wide, 152 px high);
+   everything runs the full width, only the header stays left of that corner */
+.cover .first{right:0}
+.cover .state{top:16px;right:calc(var(--sar,0px) + 2px)} /* Apple's default text sizes: Large Title 34, Headline 17, Subhead 15, Footnote 13, Caption 12 and 11 */
+.cover .state h1{font-size:40px;line-height:46px;letter-spacing:-.02em;white-space:normal}
+.cover .state h1 .pc u{font-size:.6em;margin-left:2px}
+.cover .state p{font-size:15px;line-height:20px;margin-top:1px;white-space:normal}
+/* the station's buttons stand in a column under the clock, where the Duo keeps secondary controls: a 48 px disc over its name */
+.cover .stacts{flex-direction:column;align-items:center;gap:14px;width:84px;transform:none}
+.cover .stacts .cap{flex-direction:column;justify-content:flex-start;gap:5px;width:100%;height:auto;min-height:66px;padding:0;font-size:12px;line-height:16px;border-radius:24px}
+.cover .stacts .cap::before,.cover .stacts .cap::after{inset:0 auto auto 18px;width:48px;height:48px;border-radius:50%}
+.cover .stacts svg.g{width:21px;height:21px;margin:13.5px 0;flex:none}
+/* the controls in one sheet of glass */
+.cover .dock{left:12px;right:12px;bottom:84px;gap:10px;padding:12px;border-radius:34px}
+.cover .dock::before,.cover .dock::after{display:block}
+.cover .start{height:52px;padding-left:7px}.cover .start .orb{width:38px;height:38px}.cover .start b{font-size:17px;line-height:20px}.cover .start small{font-size:13px;line-height:17px;margin:0}
+.cover .dock .rbtn{width:52px;height:52px}
+.cover .seg.mode{height:44px}.cover .seg.mode button{font-size:14px;min-height:36px}.cover .seg button::after{content:"";position:absolute;inset:-4px 0} /* 44 px to tap */
+.cover .srow .seg button{min-width:44px}.cover .tg::after{content:"";position:absolute;inset:-7px 0}.cover .pane .rhrs{color:var(--label2)}
+/* suction on one line: name, track, value */
+.cover .dock .slider{display:flex;align-items:center;gap:14px;height:36px;padding:0 6px}
+.cover .shead{display:contents;font-size:15px}.cover .shead b{order:3;font-size:15px;min-width:66px;text-align:right}
+.cover .track{flex:1}.cover .ticks{display:none}
+.cover .tabbar{left:12px;right:12px;bottom:12px;height:62px}
+/* a page: its title and the quiet hours on one line at the very top, its content right under it, only the clock's corner kept free;
+   the scrolling edges fade, so no line of text is cut across */
+.cover .phead{height:58px;justify-content:flex-start;gap:14px;padding:8px var(--sar,0px) 0 20px}
+.cover .ptitle{font-size:40px;line-height:46px;padding:0}
+.cover.phone.phone .main{left:12px;right:12px;bottom:84px;padding:0}
+.cover .dnd{font-size:15px;padding:0 16px 0 13px;margin:0}
+.cover .pane{top:58px;left:0;right:0;bottom:0;padding:8px 14px 18px}
+.cover .pane.care,.cover .pane.settings{--ft:0px;--fb:0px;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%),radial-gradient(ellipse 84px 112px at 100% 22px,transparent 78%,#000);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(180deg,transparent 0,#000 var(--ft),#000 calc(100% - var(--fb)),transparent 100%),radial-gradient(ellipse 84px 112px at 100% 22px,transparent 78%,#000);mask-composite:intersect}
+.cover .pane.ft{--ft:44px}.cover .pane.fb{--fb:52px}
+.cover .planwrap{left:10px;right:10px;top:4px;bottom:36px}.cover .callout{max-width:410px}.cover .pfoot{left:20px;right:200px;bottom:8px;height:28px}
+.cover .planwrap:has(.callout.on) .maptools,.cover.zoning .pfoot{visibility:hidden}.cover .hint{left:10px;top:auto;bottom:-24px;transform:none;font-size:15px;line-height:20px} /* the bottom row says one thing at a time */
+.cover .maptools{flex-direction:row;gap:12px}.cover .volpop{max-width:calc(100% - 8px)}
+.cover .drv{inset:8px 14px 14px}.cover .drv>:first-child{margin-right:62px;max-height:none}
+.cover .pane>.ctitle:first-child,.cover .sets>.ctitle:first-child,.cover .sets>.ctitle:first-child+*>.srow:first-child,.cover .sets>.ctitle:first-child+.srow{margin-right:62px}
+.cover .rings>:nth-child(3){grid-column:1} /* two beside the clock, three under it */
+.cover .maptools .rbtn{width:52px;height:52px}.cover .maptools .rbtn svg.g{width:23px;height:23px}.cover .pfoot{font-size:15px}
+.cover .lbl{font-size:14px}
+.cover .inset{height:104px}
+.cover .ctitle b{font-size:19px}
+.cover .ring{width:88px;height:88px}.cover .ring b{font-size:25px}.cover .rname{font-size:14.5px}
+/* folded Duo: tab bar shaped and glazed like the iOS Dock (continuous corners, 26 on a 66 bar; concentric selection; Dock glass, darker at night for the OLED) */
+.cover{--dk-r:26px;--dk-fill:rgba(255,255,255,.24);--dk-blur:blur(50px);
+  --dk-sh:inset 0 1px .5px rgba(255,255,255,.55),inset 0 0 0 1px rgba(255,255,255,.14),inset 0 0 16px rgba(255,255,255,.09),0 0 0 .5px rgba(0,0,0,.18),0 10px 30px rgba(0,0,0,.2);
+  --dk-rim:linear-gradient(155deg,rgba(255,255,255,.75),rgba(255,255,255,.14) 38%,rgba(255,255,255,.05) 62%,rgba(255,255,255,.38))}
+.cover:not(.day){--dk-fill:rgba(0,0,0,.3)}
+/* only the background shows through the tab bar: plain blur, no tint, no saturation, no lens */
+/* folded column: no lens refraction and a centred soft shadow, so no crescent under the round buttons */
+.cover .stacts .cap::before,.cover .stacts>button::before,.cover .hchips .hc::before{background:var(--g-fill)!important;-webkit-backdrop-filter:blur(16px) saturate(1.9) brightness(1.08)!important;backdrop-filter:blur(16px) saturate(1.9) brightness(1.08)!important;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.7),inset 0 1px 0 rgba(255,255,255,.75),0 4px 14px rgba(0,0,0,.14)!important}
+.cover:not(.day) .stacts .cap::before,.cover:not(.day) .stacts>button::before,.cover:not(.day) .hchips .hc::before{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.34),inset 0 1px 0 rgba(255,255,255,.4),0 4px 16px rgba(0,0,0,.45)!important}
+/* robot name above the state, like an eyebrow over a large title */
+.cover .state .eyebrow{display:block;font-size:13px;line-height:16px;font-weight:600;letter-spacing:.01em;text-transform:none;color:var(--label2);margin:0}
+.cover .tabbar{height:66px;padding:5px}
+.cover .tabbar,.cover .tabbar::before,.cover .tabbar::after{border-radius:var(--dk-r)!important}
+.cover .tabbar::before{background:var(--dk-fill)!important;-webkit-backdrop-filter:var(--dk-blur)!important;backdrop-filter:var(--dk-blur)!important;box-shadow:var(--dk-sh)!important}
+.cover .tabbar::after{background:var(--dk-rim)!important}
+.cover .tablens,.cover .tablens::before,.cover .tabbar .well{border-radius:calc(var(--dk-r) - 5px)!important}
+/* folded Duo: Liquid Glass, clear and bright; OLED: black-based tints at night (no grey), more colour and contrast behind the glass */
+@media (prefers-reduced-transparency:no-preference){
+.screen:is(.cover,.compact){--g-fill:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.07) 55%),linear-gradient(rgba(255,255,255,.04),rgba(255,255,255,.04));--g-filter:blur(14px) saturate(1.5) brightness(1.18);--r-filter:blur(14px) saturate(1.5) brightness(1.18);
+  --g-rim:linear-gradient(135deg,rgba(255,255,255,.8) 0%,rgba(255,255,255,.22) 22%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.22) 78%,rgba(255,255,255,.6) 100%);
+  --g-shadow:inset 0 0 14px rgba(255,255,255,.08),0 1px 2px rgba(0,0,0,.2),0 10px 28px -8px rgba(0,0,0,.45);
+  --p-fill:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 45%),linear-gradient(rgba(255,255,255,.03),rgba(255,255,255,.03));--p-filter:blur(30px) saturate(1.5) brightness(1.14);
+  --fill:rgba(255,255,255,.1);--well-fill:rgba(255,255,255,.1);--fill-on:rgba(255,255,255,.26);--sep:rgba(255,255,255,.16);--txtsh:0 1px 3px rgba(0,0,0,.6);--label2:rgba(255,255,255,.86)}
+.screen:is(.cover,.compact).day{--g-fill:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.18) 55%),linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14));--g-filter:blur(14px) saturate(1.9) brightness(1.08);--r-filter:blur(14px) saturate(1.9) brightness(1.08);
+  --g-rim:linear-gradient(135deg,rgba(255,255,255,1) 0%,rgba(255,255,255,.45) 22%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.45) 78%,rgba(255,255,255,.9) 100%);
+  --g-shadow:inset 0 0 14px rgba(255,255,255,.35),0 1px 2px rgba(50,45,40,.08),0 10px 28px -8px rgba(50,45,40,.2);
+  --p-fill:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.1) 45%),linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.2));--p-filter:blur(30px) saturate(1.9) brightness(1.08);
+  --fill:rgba(255,255,255,.4);--well-fill:rgba(255,255,255,.38);--fill-on:#fff;--sep:rgba(30,30,36,.1);--txtsh:none;--label2:rgba(22,24,29,.76)}
+.screen:is(.cover,.compact) .room,.screen:is(.cover,.compact) .bg{filter:saturate(1.22) contrast(1.05)}
+.screen:is(.cover,.compact):not(.day) .room,.screen:is(.cover,.compact):not(.day) .bg{filter:brightness(.62) contrast(1.25) saturate(1.5)} /* OLED: near-black room, the lit machine and the colours pop */
+}
+@supports (corner-shape:squircle){.cover .tabbar,.cover .tabbar::before,.cover .tabbar::after,.cover .tablens,.cover .tablens::before,.cover .tabbar .well{corner-shape:superellipse(1.6)}}
+`;
+
+const ICON = {
+  play: '<path d="M6 3.6c0-.9 1-1.4 1.7-.9l9 6.4c.6.4.6 1.4 0 1.8l-9 6.4c-.7.5-1.7 0-1.7-.9z"/>',
+  pause: '<rect x="4.5" y="3.5" width="3.8" height="13" rx="1.3"/><rect x="11.7" y="3.5" width="3.8" height="13" rx="1.3"/>',
+  stop: '<rect x="4.5" y="4.5" width="11" height="11" rx="2.4"/>',
+  home: '<path d="M9.2 2.3a1.2 1.2 0 0 1 1.6 0l7 6.2c.5.5.2 1.3-.5 1.3H16v6.4c0 .7-.5 1.2-1.2 1.2h-2.9v-4.6H8.1v4.6H5.2c-.7 0-1.2-.5-1.2-1.2V9.8H2.7c-.7 0-1-.8-.5-1.3z"/>',
+  drop: '<path d="M10 2.2c.4 0 .7.2.9.5 1.6 2.4 4.6 5.9 4.6 9.1a5.5 5.5 0 0 1-11 0c0-3.2 3-6.7 4.6-9.1.2-.3.5-.5.9-.5z"/>',
+  dry: '<path d="M2.5 7.2h10a2.6 2.6 0 1 0-2.6-2.6.9.9 0 0 0 1.8 0 .8.8 0 1 1 .8.8h-10a.9.9 0 0 0 0 1.8zm0 3.7h13.2a2.2 2.2 0 1 1-2.2 2.2.9.9 0 0 1 1.8 0 .4.4 0 1 0 .4-.4H2.5a.9.9 0 0 1 0-1.8zm0 3.7h6.6a.9.9 0 0 1 0 1.8H2.5a.9.9 0 0 1 0-1.8z"/>',
+  empty: '<path d="M10 1.8c.5 0 .9.4.9.9v5.4l1.6-1.6a.9.9 0 1 1 1.3 1.3l-3.1 3.1a.9.9 0 0 1-1.3 0L6.3 7.8a.9.9 0 1 1 1.3-1.3l1.5 1.6V2.7c0-.5.4-.9.9-.9zM3.4 10.6h2.2l2.6 2.6c1 1 2.6 1 3.6 0l2.6-2.6h2.2c.6 0 1 .5.9 1.1l-.9 5c-.1.6-.6 1-1.2 1H4.6c-.6 0-1.1-.4-1.2-1l-.9-5c-.1-.6.3-1.1.9-1.1z"/>',
+  map: '<path d="M8.2 3.3 2.7 5.4c-.4.2-.7.6-.7 1v13.3c0 .7.7 1.2 1.4.9l4.8-1.9zm1.8 0v15.4l4 1.9V5.2zm5.8 1.9v15.4l5.5-2.1c.4-.2.7-.6.7-1V4.2c0-.7-.7-1.2-1.4-.9z"/>',
+  drive: '<path d="M12 1.8a10.2 10.2 0 1 1 0 20.4 10.2 10.2 0 0 1 0-20.4zm0 2.4-3 3.6h6zm0 15.6 3-3.6H9zM4.2 12l3.6 3V9zm15.6 0-3.6-3v6zM12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z" fill-rule="evenodd"/>',
+  bolt: '<path d="M13.6 1.9c.5.2.8.7.7 1.2l-1 6.9h6.2c.5 0 .9.3 1.1.7.2.4.1.9-.2 1.3l-9.4 10.2c-.4.4-.9.5-1.4.3-.5-.2-.8-.7-.7-1.2l1-6.9H3.7c-.5 0-.9-.3-1.1-.7-.2-.4-.1-.9.2-1.3l9.4-10.2c.4-.4.9-.5 1.4-.3z"/>',
+  heart: '<path d="M12 21.2c-.3 0-.6-.1-.8-.3C5.6 16.2 2 12.9 2 8.6A5.3 5.3 0 0 1 7.3 3.3c1.9 0 3.6 1 4.7 2.5a5.7 5.7 0 0 1 4.7-2.5A5.3 5.3 0 0 1 22 8.6c0 4.3-3.6 7.6-9.2 12.3-.2.2-.5.3-.8.3z"/>',
+  spark: '<path d="M10 2.5c.3 0 .5.2.6.5l1.1 3.6a5 5 0 0 0 3.3 3.3l3.6 1.1c.6.2.6 1 0 1.2L15 13.3a5 5 0 0 0-3.3 3.3l-1.1 3.6c-.2.6-1 .6-1.2 0l-1.1-3.6a5 5 0 0 0-3.3-3.3L1.4 12.2c-.6-.2-.6-1 0-1.2L5 9.9a5 5 0 0 0 3.3-3.3L9.4 3c.1-.3.3-.5.6-.5zM18.6 1.2c.2 0 .3.1.4.3l.5 1.6a2 2 0 0 0 1.3 1.3l1.6.5c.4.1.4.6 0 .7l-1.6.5a2 2 0 0 0-1.3 1.3l-.5 1.6c-.1.4-.6.4-.7 0l-.5-1.6a2 2 0 0 0-1.3-1.3l-1.6-.5c-.4-.1-.4-.6 0-.7l1.6-.5a2 2 0 0 0 1.3-1.3l.5-1.6c0-.2.2-.3.3-.3z"/>',
+  moon: '<path d="M12.6 2.2A7.8 7.8 0 1 0 17.8 13 6.4 6.4 0 0 1 12.6 2.2z"/>',
+  zone: '<path d="M3 6.2V4.6C3 3.7 3.7 3 4.6 3h1.6M13.8 3h1.6c.9 0 1.6.7 1.6 1.6v1.6M17 13.8v1.6c0 .9-.7 1.6-1.6 1.6h-1.6M6.2 17H4.6c-.9 0-1.6-.7-1.6-1.6v-1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><rect x="7" y="7" width="6" height="6" rx="1.3"/>',
+  pin: '<path d="M10 1.6a6.2 6.2 0 0 1 6.2 6.2c0 4.3-4.6 8.6-5.5 9.6a.9.9 0 0 1-1.4 0c-.9-1-5.5-5.3-5.5-9.6A6.2 6.2 0 0 1 10 1.6zm0 3.9a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z" fill-rule="evenodd"/>',
+  vol: '<path d="M9.3 3.3c.6-.5 1.5-.1 1.5.7v12c0 .8-.9 1.2-1.5.7L5.6 13.6H3.4c-.8 0-1.4-.6-1.4-1.4V7.8c0-.8.6-1.4 1.4-1.4h2.2z"/><path d="M13.4 6.6a4.6 4.6 0 0 1 0 6.8M15.6 4.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+  clock: '<path d="M10 1.8a8.2 8.2 0 1 1 0 16.4 8.2 8.2 0 0 1 0-16.4zm0 1.8a6.4 6.4 0 1 0 0 12.8 6.4 6.4 0 0 0 0-12.8zm0 1.6c.5 0 .9.4.9.9v3.5l2.4 1.4a.9.9 0 1 1-.9 1.6l-2.8-1.7a.9.9 0 0 1-.5-.8v-4c0-.5.4-.9.9-.9z"/>',
+  mute: '<path d="M9.3 3.3c.6-.5 1.5-.1 1.5.7v12c0 .8-.9 1.2-1.5.7L5.6 13.6H3.4c-.8 0-1.4-.6-1.4-1.4V7.8c0-.8.6-1.4 1.4-1.4h2.2z"/><path d="M13.7 7.7l4.1 4.6M17.8 7.7l-4.1 4.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+  mic: '<path d="M10 2a2.8 2.8 0 0 1 2.8 2.8v4.6a2.8 2.8 0 0 1-5.6 0V4.8A2.8 2.8 0 0 1 10 2z"/><path d="M5 9.4a5 5 0 0 0 10 0M10 14.6v3.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+  photo: '<path d="M7.4 3.5h5.2l1.2 1.8h1.9c1 0 1.8.8 1.8 1.8v7.1c0 1-.8 1.8-1.8 1.8H4.3c-1 0-1.8-.8-1.8-1.8V7.1c0-1 .8-1.8 1.8-1.8h1.9zM10 7.6a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill-rule="evenodd"/>',
+  video: '<path d="M2.5 5.5c0-.8.7-1.5 1.5-1.5h8c.8 0 1.5.7 1.5 1.5v9c0 .8-.7 1.5-1.5 1.5H4c-.8 0-1.5-.7-1.5-1.5zm12 2.6 3-2c.5-.3 1 .1 1 .6v6.6c0 .5-.5.9-1 .6l-3-2z"/>',
+  close: '<path d="M5.3 5.3a1 1 0 0 1 1.4 0L10 8.6l3.3-3.3a1 1 0 1 1 1.4 1.4L11.4 10l3.3 3.3a1 1 0 0 1-1.4 1.4L10 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4L8.6 10 5.3 6.7a1 1 0 0 1 0-1.4z"/>',
+};
+const svg = (k, vb = 20, st = "") => `<svg class="g" viewBox="0 0 ${vb} ${vb}"${st ? ` style="${st}"` : ""} aria-hidden="true">${ICON[k]}</svg>`;
+
+const MODE_LABEL = { sweeping: "Sweep", mopping: "Mop", sweeping_and_mopping: "Sweep and mop", mopping_after_sweeping: "Mop after sweep" };
+const MODE_WORD = { sweeping: "Sweeping", mopping: "Mopping", sweeping_and_mopping: "Sweeping and mopping", mopping_after_sweeping: "Mopping after sweeping" };
+const SUCTION = [["quiet", "Quiet"], ["standard", "Standard"], ["strong", "Strong"], ["turbo", "Max"]];
+const MATN = { 1: "Wood", 2: "Tile" };
+// station containers: state key -> [word, look]; look: ok | low | warn | off | none
+const TANKS = {
+  clean_water_tank_status: { installed: ["OK", "ok"], low_water: ["Low", "low"], not_installed: ["Missing", "none"] },
+  dirty_water_tank_status: { installed: ["OK", "ok"], not_installed_or_full: ["Check", "warn"] },
+  dust_bag_status: { installed: ["OK", "ok"], check: ["Check", "warn"], not_installed: ["Missing", "none"] },
+  detergent_status: { installed: ["OK", "ok"], low_detergent: ["Low", "low"], disabled: ["Off", "off"] },
+  mop_pad: { installed: ["Fitted", "ok"], mop_installed: ["Fitted", "ok"], in_station: ["In station", "ok"], not_installed: ["Not fitted", "off"] },
+};
+const CARE = [["main_brush", "Main brush", "Main brush"], ["side_brush", "Side brush", "Side brush"], ["filter", "Filter", "Filter"],
+  ["sensor_dirty", "Sensors", "Wipe the sensors"], ["wheel_dirty", "Wheel", "Clean the wheel"]];
+const BAD = new Set(["unavailable", "unknown", "", undefined, null]);
+
+const nice = (n) => (n ? n.charAt(0) + n.slice(1).toLowerCase() : "");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+let NOISE = null;
+function noiseCanvas() {
+  if (NOISE) return NOISE;
+  const n = document.createElement("canvas"); n.width = n.height = 160; const c = n.getContext("2d"); const id = c.createImageData(160, 160); const r = rng(7);
+  for (let i = 0; i < id.data.length; i += 4) { const v = 110 + r() * 90 | 0; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+  c.putImageData(id, 0, 0); return (NOISE = n);
+}
+function rr(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+// canvas blur without ctx.filter (Safari 16): shrink, then draw back up with smoothing
+function blurred(src, px) {
+  const k = Math.max(1, px * 1.6), w = Math.max(1, Math.round(src.width / k)), h = Math.max(1, Math.round(src.height / k));
+  const s = document.createElement("canvas"); s.width = w; s.height = h; const sc = s.getContext("2d"); sc.imageSmoothingQuality = "high"; sc.drawImage(src, 0, 0, w, h);
+  const o = document.createElement("canvas"); o.width = src.width; o.height = src.height; const oc = o.getContext("2d"); oc.imageSmoothingQuality = "high"; oc.drawImage(s, 0, 0, o.width, o.height);
+  return o;
+}
+function lensMap(band) {
+  const s = 128, c = document.createElement("canvas"); c.width = c.height = s; const x = c.getContext("2d"); const d = x.createImageData(s, s); const b = band * s;
+  for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) {
+    const dl = i / b, dr = (s - 1 - i) / b, dt = j / b, db = (s - 1 - j) / b; let r = .5, g = .5;
+    if (dl < 1) r += .5 * (1 - dl) * (1 - dl); else if (dr < 1) r -= .5 * (1 - dr) * (1 - dr);
+    if (dt < 1) g += .5 * (1 - dt) * (1 - dt); else if (db < 1) g -= .5 * (1 - db) * (1 - db);
+    const k = (j * s + i) * 4; d.data[k] = r * 255; d.data[k + 1] = g * 255; d.data[k + 2] = 128; d.data[k + 3] = 255;
+  }
+  x.putImageData(d, 0, 0); return c.toDataURL();
+}
+function lensPx(w, h, r, band) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); const d = x.createImageData(w, h);
+  const hw = w / 2, hh = h / 2; r = Math.min(r, hw, hh);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const px = i + .5 - hw, py = j + .5 - hh, qx = Math.abs(px) - (hw - r), qy = Math.abs(py) - (hh - r); let sd, nx, ny;
+    if (qx > 0 && qy > 0) { const l = Math.hypot(qx, qy) || 1; sd = l - r; nx = Math.sign(px) * qx / l; ny = Math.sign(py) * qy / l; }
+    else if (qx > qy) { sd = qx - r; nx = Math.sign(px); ny = 0; } else { sd = qy - r; nx = 0; ny = Math.sign(py); }
+    const dist = -sd; let m = 0; if (dist < band) { const t = 1 - Math.max(0, dist) / band; m = t * t; }
+    const k = (j * w + i) * 4; d.data[k] = (.5 - .5 * nx * m) * 255; d.data[k + 1] = (.5 - .5 * ny * m) * 255; d.data[k + 2] = 128; d.data[k + 3] = 255;
+  }
+  x.putImageData(d, 0, 0); return c.toDataURL();
+}
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// ---------- the house model, built once from config.plan ----------
+function buildModel(cfg) {
+  const p = cfg.plan;
+  if (!p || !Array.isArray(p.rooms) || !p.rooms.length) return null;
+  const names = cfg.room_names || {}, lp = cfg.label_points || {}, hide = new Set((cfg.hide_furniture || []).map(Number));
+  const rooms = p.rooms.filter((r) => Array.isArray(r.poly) && r.poly.length > 2).map((r) => {
+    const poly = r.poly.map((v) => [+v[0], +v[1]]);
+    const walls = r.poly.map((v, i) => { const n = r.poly[(i + 1) % r.poly.length]; return [+v[0], +v[1], +n[0], +n[1], +(v[2] || 0)]; });
+    const lab = lp[r.id] || lp[String(r.id)] || r.label || [poly.reduce((a, v) => a + v[0], 0) / poly.length, poly.reduce((a, v) => a + v[1], 0) / poly.length];
+    return { id: +r.id, name: names[r.id] || names[String(r.id)] || nice(r.name || `Room ${r.id}`), type: r.type, mat: r.material, dir: r.direction, poly, walls, lx: +lab[0], ly: +lab[1] };
+  });
+  if (!rooms.length) return null;
+  const box = (f) => ({ ...f, x0: f.x - f.w / 2, x1: f.x + f.w / 2, y0: f.y - f.h / 2, y1: f.y + f.h / 2 });
+  const furniture = (p.furniture || []).filter((f) => !hide.has(+f.id)).map(box)
+    .concat((cfg.fixtures || []).map((f) => box({ ...f, type: f.kind === "double_vanity" ? "vanity" : f.kind, name: f.kind })));
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  rooms.forEach((r) => r.poly.forEach(([x, y]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }));
+  return { map_id: p.map_id, rooms, doors: p.doors || [], furniture, charger: p.charger || null, minX, maxX, minY, maxY, HW: maxX - minX, HH: maxY - minY };
+}
+
+// ---------- plan drawing (the mockup's lit model), parametrized by the model ----------
+function wood(c, R, x0, y0, x1, y1, dir, K, D) {
+  c.save();
+  if (dir != 90) { const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; c.translate(cx, cy); c.rotate(Math.PI / 2); c.translate(-cx, -cy); const w = x1 - x0, h = y1 - y0;[x0, x1, y0, y1] = [cx - h / 2, cx + h / 2, cy - w / 2, cy + w / 2]; }
+  const pw = 190 * K;
+  for (let x = x0 - pw * R(); x < x1; x += pw) {
+    let y = y0 - R() * 1800 * K;
+    while (y < y1) {
+      const L = (1000 + R() * 1400) * K;
+      const h = 30 + R() * 6, s = 30 + R() * 10, l = 60 + R() * 12;
+      const g = c.createLinearGradient(x, 0, x + pw, 0);
+      g.addColorStop(0, `hsl(${h},${s}%,${l - 4}%)`); g.addColorStop(.35, `hsl(${h},${s}%,${l + 2}%)`); g.addColorStop(.7, `hsl(${h + 1},${s - 2}%,${l}%)`); g.addColorStop(1, `hsl(${h},${s}%,${l - 3}%)`);
+      c.fillStyle = g; c.fillRect(x, y, pw, L);
+      const n = 14 + R() * 10 | 0;
+      for (let i = 0; i < n; i++) {
+        const gx = x + R() * pw, amp = (.2 + R() * .9) * D, fr = .015 + R() * .04, ph = R() * 6, dark = R() < .25;
+        c.strokeStyle = `hsla(${h - 6},${dark ? 50 : 40}%,${dark ? 26 : 34 + R() * 14}%,${dark ? .18 + R() * .14 : .05 + R() * .1})`; c.lineWidth = (dark ? .5 : .25 + R() * .4) * D;
+        c.beginPath(); for (let t = 0; t <= L; t += 2.5 * D) { const xx = gx + Math.sin(t * fr / D + ph) * amp + Math.sin(t * fr * 3.1 / D) * amp * .25; t ? c.lineTo(xx, y + t) : c.moveTo(xx, y + t); } c.stroke();
+      }
+      if (R() < .14) { const kx = x + pw * (.25 + R() * .5), ky = y + L * (.2 + R() * .6); const kg = c.createRadialGradient(kx, ky, 0, kx, ky, 2.6 * D); kg.addColorStop(0, `hsla(${h - 8},50%,24%,.55)`); kg.addColorStop(1, "transparent"); c.fillStyle = kg; c.beginPath(); c.ellipse(kx, ky, 1.5 * D, 3.2 * D, 0, 0, 7); c.fill(); }
+      c.fillStyle = "rgba(70,45,25,.42)"; c.fillRect(x, y, pw, .55 * D);
+      c.fillStyle = "rgba(255,240,220,.18)"; c.fillRect(x, y + .55 * D, pw, .4 * D);
+      y += L;
+    }
+    c.fillStyle = "rgba(60,38,20,.45)"; c.fillRect(x, y0, .55 * D, y1 - y0);
+    c.fillStyle = "rgba(255,240,220,.22)"; c.fillRect(x + .55 * D, y0, .45 * D, y1 - y0);
+  }
+  c.restore();
+}
+function tiles(c, R, r, x0, y0, x1, y1, K, D, X, Y) {
+  const bath = r.type == 6, ts = (bath ? 300 : 600) * K;
+  const ox = X(Math.min(...r.poly.map((p) => p[0]))), oy = Y(Math.max(...r.poly.map((p) => p[1])));
+  const base = bath ? [205, 8, 84] : [38, 12, 86];
+  c.fillStyle = bath ? "#b9bcc0" : "#c9c3b9"; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  const gw = Math.max(.9 * D, 5 * K);
+  for (let x = ox - ts * Math.ceil((ox - x0) / ts); x < x1; x += ts) for (let y = oy - ts * Math.ceil((oy - y0) / ts); y < y1; y += ts) {
+    const l = base[2] + (R() - .5) * 4;
+    const g = c.createLinearGradient(x, y, x + ts, y + ts);
+    g.addColorStop(0, `hsl(${base[0]},${base[1]}%,${l + 2.5}%)`); g.addColorStop(1, `hsl(${base[0]},${base[1]}%,${l - 2}%)`);
+    c.fillStyle = g; c.fillRect(x + gw / 2, y + gw / 2, ts - gw, ts - gw);
+    if (!bath && R() < .7) { c.strokeStyle = `rgba(150,140,128,${.08 + R() * .1})`; c.lineWidth = .6 * D; c.beginPath(); let vx = x + R() * ts, vy = y + gw; c.moveTo(vx, vy); for (let k = 0; k < 5; k++) { vx += (R() - .5) * ts * .4; vy += ts / 5; c.lineTo(Math.min(x + ts - gw, Math.max(x + gw, vx)), Math.min(y + ts - gw, vy)); } c.stroke(); }
+    c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(x + gw / 2, y + gw / 2, ts - gw, .6 * D); c.fillRect(x + gw / 2, y + gw / 2, .6 * D, ts - gw);
+    c.fillStyle = "rgba(0,0,0,.07)"; c.fillRect(x + gw / 2, y + ts - gw / 2 - .6 * D, ts - gw, .6 * D); c.fillRect(x + ts - gw / 2 - .6 * D, y + gw / 2, .6 * D, ts - gw);
+  }
+  const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(.25, "rgba(255,255,255,0)"); g.addColorStop(.4, "rgba(255,255,255,.18)"); g.addColorStop(.55, "rgba(255,255,255,0)");
+  c.fillStyle = g; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+}
+function furniture(c, f, X, Y, K, D, noisePat) {
+  const cx = (X(f.x0) + X(f.x1)) / 2, cy = (Y(f.y0) + Y(f.y1)) / 2;
+  const sw = Math.abs(X(f.x1) - X(f.x0)), sh = Math.abs(Y(f.y1) - Y(f.y0));
+  const rot = { 0: 0, 90: Math.PI / 2, 180: Math.PI, 270: -Math.PI / 2 }[f.angle] || 0;
+  const vertBack = f.angle == 90 || f.angle == 270;
+  const L = vertBack ? sh : sw, Dp = vertBack ? sw : sh;
+  c.save(); c.translate(cx, cy); c.rotate(rot);
+  const x = -L / 2, y = -Dp / 2;
+  const shadow = (blur, ox, oy, a) => { c.shadowColor = `rgba(30,24,18,${a})`; c.shadowBlur = blur * D; c.shadowOffsetX = ox * D; c.shadowOffsetY = oy * D; };
+  const noshadow = () => { c.shadowColor = "transparent"; c.shadowBlur = 0; c.shadowOffsetX = c.shadowOffsetY = 0; };
+  const fab = (col, a = .35) => { c.save(); c.clip(); c.globalCompositeOperation = "soft-light"; c.globalAlpha = a; c.fillStyle = noisePat; c.fillRect(x - 5, y - 5, L + 10, Dp + 10); c.restore(); };
+  const t = f.type;
+  if (t == 5 || t == 3) {
+    const leather = t == 3;
+    const base = leather ? "#9c7150" : "#aaa294", dark = leather ? "#7e573a" : "#8f877a", lite = leather ? "#c49a74" : "#c8c1b4";
+    shadow(14, 4, 7, .38); rr(c, x, y, L, Dp, Dp * .12); c.fillStyle = base; c.fill(); noshadow();
+    shadow(3, 1, 2, .35); rr(c, x, y, L, Dp, Dp * .12); c.fill(); noshadow(); fab(base);
+    const arm = L * (t == 3 ? .17 : .075), back = Dp * .24;
+    let g = c.createLinearGradient(0, y, 0, y + back); g.addColorStop(0, dark); g.addColorStop(.6, lite); g.addColorStop(1, base);
+    rr(c, x + 1, y + 1, L - 2, back, back * .45); c.fillStyle = g; c.fill();
+    [x, x + L - arm].forEach((ax) => { const ga = c.createLinearGradient(ax, 0, ax + arm, 0); ga.addColorStop(0, dark); ga.addColorStop(.5, lite); ga.addColorStop(1, dark); rr(c, ax + .5, y + back * .4, arm - 1, Dp - back * .4 - .5, arm * .45); c.fillStyle = ga; c.fill(); });
+    const n = t == 3 ? 1 : 3, cw = (L - 2 * arm - 2) / n;
+    for (let i = 0; i < n; i++) {
+      const qx = x + arm + 1 + i * cw, qy = y + back + .5, qh = Dp - back - 2;
+      shadow(3, .8, 1.5, .3); rr(c, qx + .6, qy, cw - 1.2, qh, Math.min(cw, qh) * .16);
+      const gc = c.createRadialGradient(qx + cw * .4, qy + qh * .35, 1, qx + cw / 2, qy + qh / 2, Math.max(0, Math.max(cw, qh) * .7)); gc.addColorStop(0, lite); gc.addColorStop(1, base); c.fillStyle = gc; c.fill(); noshadow();
+      rr(c, qx + .6, qy, cw - 1.2, qh, Math.min(cw, qh) * .16); fab(base, .25);
+      if (leather) { c.strokeStyle = "rgba(255,230,200,.25)"; c.lineWidth = .6 * D; c.beginPath(); c.moveTo(qx + cw * .25, qy + qh * .3); c.quadraticCurveTo(qx + cw * .5, qy + qh * .22, qx + cw * .75, qy + qh * .3); c.stroke(); }
+    }
+  } else if (t == 2) {
+    shadow(16, 5, 8, .36); rr(c, x, y, L, Dp, 3 * D); c.fillStyle = "#6f5038"; c.fill(); noshadow();
+    let g = c.createLinearGradient(0, y, 0, y + Dp * .07); g.addColorStop(0, "#5a3f2b"); g.addColorStop(1, "#8a6a4e"); c.fillStyle = g; rr(c, x, y, L, Dp * .07, 2 * D); c.fill();
+    const mx = x + L * .03, my = y + Dp * .075, mw = L * .94, mh = Dp * .9;
+    shadow(3, .6, 1.2, .25); rr(c, mx, my, mw, mh, 4 * D); c.fillStyle = "#f3f1ec"; c.fill(); noshadow();
+    const pw = mw * .44, ph = Dp * .15;
+    [mx + mw * .04, mx + mw * .52].forEach((px) => { shadow(4, .8, 1.6, .25); rr(c, px, my + Dp * .03, pw, ph, ph * .4); const gp = c.createRadialGradient(px + pw * .45, my + Dp * .03 + ph * .4, 1, px + pw / 2, my + Dp * .03 + ph / 2, pw * .6); gp.addColorStop(0, "#ffffff"); gp.addColorStop(1, "#dcd8d0"); c.fillStyle = gp; c.fill(); noshadow(); });
+    const dy = my + Dp * .24, dh = mh - Dp * .17;
+    shadow(5, 1, 2, .22); rr(c, mx - 1 * D, dy, mw + 2 * D, dh, 4 * D);
+    const gd = c.createLinearGradient(mx, 0, mx + mw, 0); gd.addColorStop(0, "#e4e0d8"); gd.addColorStop(.18, "#f8f6f2"); gd.addColorStop(.5, "#eeebe5"); gd.addColorStop(.78, "#faf8f4"); gd.addColorStop(1, "#dedad1");
+    c.fillStyle = gd; c.fill(); noshadow();
+    c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(mx, dy, mw, 1.2 * D);
+    c.fillStyle = "rgba(0,0,0,.06)"; c.fillRect(mx, dy + Dp * .07, mw, .8 * D);
+    const tc = ["#7f8d78", "#96a38e"];
+    const ty = dy + dh * .74; const gt = c.createLinearGradient(0, ty, 0, ty + dh * .18); gt.addColorStop(0, tc[1]); gt.addColorStop(1, tc[0]);
+    shadow(3, .6, 1.2, .25); c.fillStyle = gt; rr(c, mx - 1.5 * D, ty, mw + 3 * D, dh * .18, 2 * D); c.fill(); noshadow();
+    rr(c, mx - 1.5 * D, ty, mw + 3 * D, dh * .18, 2 * D); fab(tc[0], .5);
+  } else if (t == 18) {
+    shadow(10, 3, 5, .38); rr(c, x, y, L, Dp, 2 * D); c.fillStyle = "#5e412d"; c.fill(); noshadow();
+    c.save(); rr(c, x, y, L, Dp, 2 * D); c.clip(); const R = rng(18);
+    for (let i = 0; i < 14; i++) { c.strokeStyle = `rgba(${R() < .5 ? "40,24,12" : "150,110,75"},${.15 + R() * .2})`; c.lineWidth = (.4 + R() * .7) * D; const yy = y + R() * Dp; c.beginPath(); c.moveTo(x, yy); for (let t2 = 0; t2 <= L; t2 += 4 * D) c.lineTo(x + t2, yy + Math.sin(t2 * .05 + i) * .8 * D); c.stroke(); }
+    const gl = c.createLinearGradient(0, y, 0, y + Dp); gl.addColorStop(0, "rgba(255,255,255,.18)"); gl.addColorStop(1, "rgba(0,0,0,.15)"); c.fillStyle = gl; c.fillRect(x, y, L, Dp); c.restore();
+    const tw = L * .86, tx = -tw / 2, tyy = y + Dp * .18, th = Math.max(Dp * .11, 1.6 * D);
+    c.fillStyle = "#2b2b2e"; rr(c, -L * .12, tyy + th, L * .24, Dp * .28, 1 * D); c.fill();
+    shadow(4, 1.5, 2.5, .5); c.fillStyle = "#0d0d10"; rr(c, tx, tyy, tw, th, .8 * D); c.fill(); noshadow();
+    c.fillStyle = "rgba(255,255,255,.25)"; c.fillRect(tx + 1, tyy, tw - 2, .5 * D);
+  } else if (t == 9) {
+    const tk = Dp * .36;
+    shadow(6, 1.5, 3, .3); rr(c, x + L * .05, y, L * .9, tk, 2 * D); let g = c.createLinearGradient(0, y, 0, y + tk); g.addColorStop(0, "#e7e7e4"); g.addColorStop(1, "#ffffff"); c.fillStyle = g; c.fill();
+    c.beginPath(); c.ellipse(0, y + tk + (Dp - tk) * .5, L * .38, (Dp - tk) * .55, 0, 0, 7); const gb = c.createRadialGradient(-L * .1, y + tk + (Dp - tk) * .35, 1, 0, y + tk + (Dp - tk) * .5, L * .45); gb.addColorStop(0, "#ffffff"); gb.addColorStop(1, "#dcdcd8"); c.fillStyle = gb; c.fill(); noshadow();
+    c.beginPath(); c.ellipse(0, y + tk + (Dp - tk) * .55, L * .24, (Dp - tk) * .36, 0, 0, 7); c.fillStyle = "rgba(150,165,175,.45)"; c.fill();
+  } else if (t == "shower") {
+    shadow(5, 1.2, 2, .3); rr(c, x, y, L, Dp, 2 * D); let g = c.createLinearGradient(x, y, x + L, y + Dp); g.addColorStop(0, "#e4e5e3"); g.addColorStop(1, "#c4c7c6"); c.fillStyle = g; c.fill(); noshadow();
+    rr(c, x, y, L, Dp, 2 * D); c.strokeStyle = "rgba(70,78,84,.55)"; c.lineWidth = .9 * D; c.stroke();
+    const ix = x + L * .06, iy = y + Dp * .07, iw = L * .88, ih = Dp * .86, cx2 = ix + iw * .55, cy2 = iy + ih * .55;
+    rr(c, ix, iy, iw, ih, 1.5 * D); g = c.createRadialGradient(cx2, cy2, 0, cx2, cy2, Math.max(iw, ih) * .7); g.addColorStop(0, "#a9b0b3"); g.addColorStop(1, "#c9cfd1"); c.fillStyle = g; c.fill();
+    c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(ix, iy, iw, 1 * D); c.fillRect(ix, iy, 1 * D, ih);
+    c.fillStyle = "rgba(255,255,255,.9)"; c.fillRect(ix, iy + ih - .8 * D, iw, .8 * D); c.fillRect(ix + iw - .8 * D, iy, .8 * D, ih);
+    c.strokeStyle = "rgba(80,90,96,.3)"; c.lineWidth = .6 * D;[[ix, iy], [ix + iw, iy], [ix, iy + ih], [ix + iw, iy + ih]].forEach(([a, b]) => { c.beginPath(); c.moveTo(a, b); c.lineTo(cx2, cy2); c.stroke(); });
+    const dr = Math.max(3 * D, L * .09);
+    c.beginPath(); c.arc(cx2, cy2, dr + .9 * D, 0, 7); c.fillStyle = "rgba(50,56,62,.55)"; c.fill();
+    g = c.createLinearGradient(cx2 - dr, cy2 - dr, cx2 + dr, cy2 + dr); g.addColorStop(0, "#ffffff"); g.addColorStop(.5, "#9aa1a8"); g.addColorStop(1, "#e4e7ea");
+    c.beginPath(); c.arc(cx2, cy2, dr, 0, 7); c.fillStyle = g; c.fill(); c.strokeStyle = "rgba(40,46,52,.75)"; c.lineWidth = .6 * D;
+    for (let i = -1; i <= 1; i++) { c.beginPath(); c.moveTo(cx2 - dr * .55, cy2 + i * dr * .4); c.lineTo(cx2 + dr * .55, cy2 + i * dr * .4); c.stroke(); }
+    const R2 = rng(61); c.fillStyle = "rgba(255,255,255,.9)"; for (let i = 0; i < 14; i++) { c.beginPath(); c.arc(ix + R2() * iw, iy + R2() * ih, (.35 + R2() * .5) * D, 0, 7); c.fill(); }
+    const hx = ix + iw * .16, hy = iy + ih * .42, hr = Math.max(3 * D, L * .12);
+    shadow(3, .8, 1.4, .4); c.beginPath(); c.arc(hx, hy, hr, 0, 7); g = c.createRadialGradient(hx - hr * .4, hy - hr * .4, 0, hx, hy, hr); g.addColorStop(0, "#ffffff"); g.addColorStop(.6, "#bfc5ca"); g.addColorStop(1, "#6f777e"); c.fillStyle = g; c.fill(); noshadow();
+    c.fillStyle = "rgba(60,68,76,.6)"; for (let a = 0; a < 6.28; a += .9) { c.beginPath(); c.arc(hx + Math.cos(a) * hr * .5, hy + Math.sin(a) * hr * .5, .4 * D, 0, 7); c.fill(); }
+    c.strokeStyle = "#868e95"; c.lineWidth = Math.max(1 * D, L * .022); c.beginPath(); c.moveTo(x, hy); c.lineTo(hx - hr, hy); c.stroke();
+    const gx = x + L - 1.8 * D, gy0 = y + Dp * .30, gy1 = y + Dp;
+    shadow(4, 1.5, 1.5, .3); c.fillStyle = "rgba(120,190,225,.8)"; c.fillRect(gx - 1.8 * D, gy0, 3.6 * D, gy1 - gy0); noshadow();
+    c.fillStyle = "rgba(255,255,255,.95)"; c.fillRect(gx - 1.8 * D, gy0, .8 * D, gy1 - gy0);
+    c.fillStyle = "rgba(40,90,120,.6)"; c.fillRect(gx + 1.2 * D, gy0, .6 * D, gy1 - gy0);
+    c.fillStyle = "#6f777e"; c.fillRect(gx - 2.1 * D, gy0, 4.2 * D, 1.6 * D);
+  } else if (t == "vanity") {
+    shadow(10, 3, 5, .36); rr(c, x, y, L, Dp, 1.5 * D); c.fillStyle = "#7a5638"; c.fill(); noshadow();
+    rr(c, x, y, L, Dp * .92, 1.5 * D); let g = c.createLinearGradient(x, y, x + L, y + Dp); g.addColorStop(0, "#fbfaf7"); g.addColorStop(1, "#e2dfd8"); c.fillStyle = g; c.fill();
+    rr(c, x, y, L, Dp * .92, 1.5 * D); c.strokeStyle = "rgba(90,80,70,.45)"; c.lineWidth = .8 * D; c.stroke();
+    c.fillStyle = "rgba(255,255,255,.95)"; c.fillRect(x, y + Dp * .92 - .9 * D, L, .9 * D);
+    [-.25, .25].forEach((o) => {
+      const bx = o * L, by = y + Dp * .56, rx = L * .18, ry = Dp * .32;
+      c.beginPath(); c.ellipse(bx, by, rx, ry, 0, 0, 7); g = c.createLinearGradient(0, by - ry, 0, by + ry); g.addColorStop(0, "#b9bec2"); g.addColorStop(1, "#ffffff"); c.fillStyle = g; c.fill();
+      c.strokeStyle = "rgba(70,80,90,.6)"; c.lineWidth = .8 * D; c.stroke();
+      c.beginPath(); c.ellipse(bx, by + ry * .08, rx * .8, ry * .76, 0, 0, 7); g = c.createRadialGradient(bx, by + ry * .3, 0, bx, by, rx); g.addColorStop(0, "#e6e9eb"); g.addColorStop(.6, "#c9ced2"); g.addColorStop(1, "#959ca2"); c.fillStyle = g; c.fill();
+      c.beginPath(); c.arc(bx, by + ry * .2, Math.max(1.3 * D, rx * .11), 0, 7); c.fillStyle = "#5d656c"; c.fill();
+      const tx = bx, ty = y + Dp * .13, tr = Math.max(2.2 * D, L * .03);
+      c.strokeStyle = "#7b838b"; c.lineWidth = Math.max(1.6 * D, L * .02); c.lineCap = "round"; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx, by - ry * .5); c.stroke();
+      c.strokeStyle = "rgba(255,255,255,.95)"; c.lineWidth = .5 * D; c.beginPath(); c.moveTo(tx - .5 * D, ty); c.lineTo(tx - .5 * D, by - ry * .5); c.stroke();
+      shadow(2, .5, 1, .4); c.beginPath(); c.arc(tx, ty, tr, 0, 7); g = c.createRadialGradient(tx - tr * .4, ty - tr * .4, 0, tx, ty, tr); g.addColorStop(0, "#fff"); g.addColorStop(1, "#6b737b"); c.fillStyle = g; c.fill(); noshadow();
+      c.strokeStyle = "#868e95"; c.lineWidth = Math.max(1.1 * D, L * .012);[-1, 1].forEach((sd) => { c.beginPath(); c.moveTo(tx + sd * tr * 1.6, ty); c.lineTo(tx + sd * tr * 2.8, ty); c.stroke(); });
+    });
+  } else {
+    shadow(6, 2, 3, .3); rr(c, x, y, L, Dp, 3 * D); c.fillStyle = "#cfc8bc"; c.fill(); noshadow(); // furniture type the card has no drawing for
+  }
+  c.restore();
+}
+// the station and (when docked) the robot, at the charger pose. Local frame: robot at 0,0 facing +x, station behind it
+function dockArt(c, M, X, Y, K, D, robotIn) {
+  const ch = M.charger; if (!ch || ch.x == null) return;
+  c.save(); c.translate(X(ch.x), Y(ch.y));
+  c.rotate(-(ch.a || 0) * Math.PI / 180); // house space has y flipped: a world angle turns the other way
+  const sx = -200 * K, sy = -230 * K, sw = 440 * K, sh = 460 * K;
+  c.shadowColor = "rgba(30,30,40,.35)"; c.shadowBlur = 8 * D; c.shadowOffsetX = 2 * D; c.shadowOffsetY = 4 * D;
+  rr(c, sx, sy, sw, sh, 60 * K); let g = c.createLinearGradient(sx, sy, sx + sw, sy + sh); g.addColorStop(0, "#fbfbfa"); g.addColorStop(1, "#dcdcd9"); c.fillStyle = g; c.fill();
+  c.shadowBlur = 12 * D; c.shadowOffsetX = 4 * D; c.shadowOffsetY = 5 * D; c.shadowColor = "rgba(30,30,40,.38)";
+  rr(c, sx, sy, 190 * K, sh, 40 * K); g = c.createLinearGradient(sx, 0, sx + 190 * K, 0); g.addColorStop(0, "#e9e8e5"); g.addColorStop(.6, "#ffffff"); g.addColorStop(1, "#efeeea"); c.fillStyle = g; c.fill();
+  c.shadowColor = "transparent";
+  g = c.createLinearGradient(sx, 0, sx + 190 * K, 0); g.addColorStop(0, "#bfa680"); g.addColorStop(.5, "#e8d8bb"); g.addColorStop(1, "#b59c75"); c.fillStyle = g; rr(c, sx + 40 * K, sy + 60 * K, 110 * K, sh - 120 * K, 20 * K); c.fill();
+  if (robotIn) {
+    const rx = 60 * K, ry = 0, R = 175 * K;
+    const gl = c.createRadialGradient(rx, ry, R * .8, rx, ry, R * 2.4); gl.addColorStop(0, "rgba(120,230,160,.35)"); gl.addColorStop(1, "rgba(120,230,160,0)");
+    c.fillStyle = gl; c.beginPath(); c.arc(rx, ry, R * 2.4, 0, 7); c.fill();
+    c.shadowColor = "rgba(20,24,32,.45)"; c.shadowBlur = 6 * D; c.shadowOffsetX = 1.6 * D; c.shadowOffsetY = 3 * D;
+    c.beginPath(); c.arc(rx, ry, R, 0, 7); g = c.createRadialGradient(rx - R * .35, ry - R * .4, R * .1, rx, ry, R); g.addColorStop(0, "#ffffff"); g.addColorStop(.75, "#f1f0ec"); g.addColorStop(1, "#cfcdc7"); c.fillStyle = g; c.fill();
+    c.shadowColor = "transparent";
+    c.lineWidth = Math.max(1 * D, 16 * K); g = c.createLinearGradient(rx - R, ry - R, rx + R, ry + R); g.addColorStop(0, "#e9d7b6"); g.addColorStop(1, "#a88c63"); c.strokeStyle = g;
+    c.beginPath(); c.arc(rx, ry, R * .9, Math.PI * .6, Math.PI * 1.4); c.stroke();
+    const lx = rx - R * .12, lr = R * .3;
+    c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 2 * D; c.shadowOffsetX = .6 * D; c.shadowOffsetY = 1 * D;
+    c.beginPath(); c.arc(lx, ry, lr, 0, 7); g = c.createLinearGradient(lx - lr, ry - lr, lx + lr, ry + lr); g.addColorStop(0, "#f1e3c8"); g.addColorStop(1, "#a78a60"); c.fillStyle = g; c.fill(); c.shadowColor = "transparent";
+    c.beginPath(); c.arc(lx, ry, lr * .72, 0, 7); g = c.createRadialGradient(lx - lr * .3, ry - lr * .3, 0, lx, ry, lr * .72); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#d9d9d6"); c.fillStyle = g; c.fill();
+    c.strokeStyle = "rgba(30,30,34,.8)"; c.lineWidth = Math.max(.8 * D, 14 * K); c.beginPath(); c.arc(rx, ry, R * .94, -Math.PI * .22, Math.PI * .22); c.stroke();
+    c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(rx - R * .45, ry - R * .5, R * .28, R * .12, -.6, 0, 7); c.fill();
+  }
+  c.restore();
+}
+// whole house onto a canvas. T maps the unrotated house space (device px) to the canvas. drawn: list of drawn furniture
+function drawHouse(c, M, T, K, D, robotIn, drawn) {
+  const noisePat = c.createPattern(noiseCanvas(), "repeat");
+  const X = (x) => (x - M.minX) * K, Y = (y) => (M.maxY - y) * K;
+  const set = () => c.setTransform(...T), id = () => c.setTransform(1, 0, 0, 1, 0, 0);
+  const union = () => { c.beginPath(); M.rooms.forEach((r) => { r.poly.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); }); };
+  const path = (poly) => { c.beginPath(); poly.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); };
+  set(); c.save(); c.shadowColor = "rgba(46,34,22,.34)"; c.shadowBlur = 40 * D; c.shadowOffsetX = 12 * D; c.shadowOffsetY = 18 * D;
+  c.fillStyle = "#ebe7e0"; union(); c.fill(); c.restore();
+  M.rooms.forEach((r) => {
+    set(); c.save(); path(r.poly); c.clip();
+    const xs = r.poly.map((p) => X(p[0])), ys = r.poly.map((p) => Y(p[1]));
+    const bx0 = Math.min(...xs) - 4, bx1 = Math.max(...xs) + 4, by0 = Math.min(...ys) - 4, by1 = Math.max(...ys) + 4;
+    const R = rng(r.id * 991);
+    if (r.mat == 1) wood(c, R, bx0, by0, bx1, by1, r.dir, K, D); else tiles(c, R, r, bx0, by0, bx1, by1, K, D, X, Y);
+    c.globalCompositeOperation = "soft-light"; c.globalAlpha = .28; c.fillStyle = noisePat; c.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+    c.restore();
+  });
+  set(); M.furniture.forEach((f) => { furniture(c, f, X, Y, K, D, noisePat); if (drawn) drawn.push({ room: f.room, type: f.type, name: f.name }); });
+  const wl = document.createElement("canvas"); wl.width = c.canvas.width; wl.height = c.canvas.height; const w = wl.getContext("2d"); w.setTransform(...T);
+  const seen = new Set(), segs = [];
+  M.rooms.forEach((r) => r.walls.forEach((s) => { const k = [Math.min(s[0], s[2]), Math.min(s[1], s[3]), Math.max(s[0], s[2]), Math.max(s[1], s[3])].join(); if (!seen.has(k)) { seen.add(k); segs.push(s); } }));
+  w.lineCap = "square"; w.strokeStyle = "#000";
+  segs.filter((s) => s[4] == 0).forEach((s) => { w.lineWidth = 120 * K; w.beginPath(); w.moveTo(X(s[0]), Y(s[1])); w.lineTo(X(s[2]), Y(s[3])); w.stroke(); });
+  w.globalCompositeOperation = "destination-out"; w.lineCap = "butt";
+  M.doors.forEach((d) => { w.lineWidth = 300 * K; w.beginPath(); w.moveTo(X(d[0]), Y(d[1])); w.lineTo(X(d[2]), Y(d[3])); w.stroke(); });
+  w.globalCompositeOperation = "source-over"; w.lineCap = "square";
+  segs.filter((s) => s[4] == 1).forEach((s) => { w.lineWidth = 230 * K; w.beginPath(); w.moveTo(X(s[0]), Y(s[1])); w.lineTo(X(s[2]), Y(s[3])); w.stroke(); });
+  w.setTransform(1, 0, 0, 1, 0, 0); w.globalCompositeOperation = "source-in";
+  const wg = w.createLinearGradient(0, 0, wl.width, wl.height); wg.addColorStop(0, "#fbfaf7"); wg.addColorStop(1, "#e6e2db"); w.fillStyle = wg; w.fillRect(0, 0, wl.width, wl.height);
+  w.globalCompositeOperation = "source-atop"; w.globalAlpha = .16; w.fillStyle = w.createPattern(noiseCanvas(), "repeat"); w.fillRect(0, 0, wl.width, wl.height); w.globalAlpha = 1;
+  id(); c.save();
+  c.shadowColor = "rgba(52,36,20,.42)"; c.shadowBlur = 18 * D; c.shadowOffsetX = 0; c.shadowOffsetY = 0; c.drawImage(wl, 0, 0);
+  c.shadowColor = "rgba(52,36,20,.30)"; c.shadowBlur = 5 * D; c.drawImage(wl, 0, 0);
+  c.shadowColor = "rgba(40,30,20,.30)"; c.shadowBlur = 14 * D; c.shadowOffsetX = 5 * D; c.shadowOffsetY = 8 * D; c.drawImage(wl, 0, 0);
+  c.shadowColor = "rgba(40,30,20,.45)"; c.shadowBlur = 2.5 * D; c.shadowOffsetX = 1.2 * D; c.shadowOffsetY = 2 * D; c.drawImage(wl, 0, 0);
+  c.shadowColor = "rgba(255,255,255,.95)"; c.shadowBlur = 0; c.shadowOffsetX = -.7 * D; c.shadowOffsetY = -.7 * D; c.drawImage(wl, 0, 0);
+  c.restore();
+  set(); c.save(); union(); c.clip(); id();
+  const cw = c.canvas.width, chh = c.canvas.height;
+  const g = c.createLinearGradient(0, 0, cw, chh * .4); g.addColorStop(0, "rgba(255,240,214,.22)"); g.addColorStop(.45, "rgba(255,248,236,.04)"); g.addColorStop(1, "rgba(30,34,60,.10)");
+  c.fillStyle = g; c.fillRect(0, 0, cw, chh); c.restore();
+  set(); dockArt(c, M, X, Y, K, D, robotIn); id();
+}
+// house canvas at s css px per mm; rot = quarter turn (landscape)
+function houseCanvas(cv, M, s, pad, rot, robotIn, drawn) {
+  const D = window.devicePixelRatio || 1;
+  cv.width = Math.round(((rot ? M.HH : M.HW) * s + 2 * pad) * D); cv.height = Math.round(((rot ? M.HW : M.HH) * s + 2 * pad) * D);
+  const c = cv.getContext("2d");
+  const K = s * D; drawHouse(c, M, rot ? [0, -1, 1, 0, pad * D, (pad + M.HW * s) * D] : [1, 0, 0, 1, pad * D, pad * D], K, D, robotIn, drawn); c.setTransform(1, 0, 0, 1, 0, 0); return c;
+}
+
+// ---------- the room behind (scene) ----------
+function planksTex(gk = 1) {
+  const W = 1520, H = 4800, t = document.createElement("canvas"); t.width = W; t.height = H; const c = t.getContext("2d"); const R = rng(4242); const pw = 190;
+  for (let x = 0; x < W; x += pw) {
+    let y = -R() * 2200; const y0 = y;
+    while (y < y0 + H) {
+      const L = 900 + R() * 1500, h = 30 + R() * 8, s = 28 + R() * 12, l = 56 + R() * 12;
+      const grains = []; const n = 6 + R() * 7 | 0; for (let i = 0; i < n; i++) grains.push([R() * pw, (.4 + R() * 1.6), .004 + R() * .012, R() * 6, 30 + R() * 16, .08 + R() * .18, (.5 + R() * 1.1)]);
+      R() < .14 && (R(), R()); // keeps the mockup's random sequence (its knots are not drawn)
+      for (const off of [0, H]) {
+        const yy = y + off; if (yy > H || yy + L < 0) continue;
+        const g = c.createLinearGradient(x, 0, x + pw, 0); g.addColorStop(0, `hsl(${h},${s}%,${l - 3}%)`); g.addColorStop(.5, `hsl(${h},${s}%,${l + 2}%)`); g.addColorStop(1, `hsl(${h},${s}%,${l - 2}%)`);
+        c.fillStyle = g; c.fillRect(x, yy, pw, L);
+        grains.forEach(([gx, amp, fr, ph, gl, ga, lw]) => { c.strokeStyle = `hsla(${h - 6},45%,${gl - (gk > 1 ? 3 : 0)}%,${Math.min(.7, ga * gk)})`; c.lineWidth = lw * Math.sqrt(gk); c.beginPath(); for (let q = 0; q <= L; q += 6) { const xx = x + gx + Math.sin(q * fr + ph) * amp * 3; q ? c.lineTo(xx, yy + q) : c.moveTo(xx, yy + q); } c.stroke(); });
+        c.fillStyle = "rgba(55,32,15,.55)"; c.fillRect(x, yy, pw, 2.5);
+      }
+      y += L;
+    }
+    c.fillStyle = "rgba(50,30,14,.6)"; c.fillRect(x, 0, 2.5, H); c.fillStyle = "rgba(255,236,210,.18)"; c.fillRect(x + 2.5, 0, 2, H);
+  }
+  c.globalCompositeOperation = "soft-light"; c.globalAlpha = .35; c.fillStyle = c.createPattern(noiseCanvas(), "repeat"); c.fillRect(0, 0, W, H);
+  return t;
+}
+let TEX = null;
+function drawScene(cv, W, H, m, DAY, PHONE) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const c = cv.getContext("2d");
+  if (!TEX) { TEX = planksTex(); }
+  const cx = m.left + m.width / 2, yF = m.top + m.height * .985;
+  const hcam = 600, sF = m.width / 460;
+  const yh = yF - sF * hcam, Fz = PHONE ? 820 : 1000, yWB = yh + hcam * Fz / 2500;
+  const capY = PHONE ? yF + 260 : 1e9;
+  const pat = c.createPattern(TEX, "repeat");
+  for (let py = Math.max(0, Math.floor(yWB * dpr)); py < cv.height; py++) {
+    const y = (py + .5) / dpr; let s, v;
+    if (y < capY) { s = (y - yh) / hcam; v = hcam * Fz / (y - yh); } else { s = (capY - yh) / hcam; v = hcam * Fz / (capY - yh) - (y - capY) / s; }
+    pat.setTransform(new DOMMatrix([dpr * s, 0, 0, 1, dpr * (cx + 137 * s), py - v * 1.0])); // one texture for the whole floor: a blurred far texture showed as a band; the soft depth of field below is enough
+    c.fillStyle = pat; c.fillRect(0, py, cv.width, 1);
+  }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  { // depth of field: far floor softly out of focus
+    const b = blurred(cv, 3.5 * dpr), bc = b.getContext("2d"); bc.globalCompositeOperation = "destination-in";
+    const g = bc.createLinearGradient(0, yWB * dpr, 0, (yF - 30) * dpr); g.addColorStop(0, "#000"); g.addColorStop(.55, "rgba(0,0,0,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); bc.fillStyle = g; bc.fillRect(0, 0, b.width, b.height);
+    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(b, 0, 0); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const wallG = c.createLinearGradient(0, 0, 0, yWB);
+  if (DAY) { wallG.addColorStop(0, "#ddd5ca"); wallG.addColorStop(1, "#e9e3da"); } else { wallG.addColorStop(0, "#17120e"); wallG.addColorStop(1, "#2b221b"); }
+  c.fillStyle = wallG; c.fillRect(0, 0, W, yWB);
+  c.save(); c.beginPath(); c.rect(0, 0, W, yWB); c.clip();
+  const glow = (x, y, rx, ry, col, op) => { c.save(); c.translate(x, y); c.scale(1, ry / rx); const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, col); g.addColorStop(1, col.replace(/[\d.]+\)$/, "0)")); c.globalCompositeOperation = op; c.fillStyle = g; c.fillRect(-rx, -rx, 2 * rx, 2 * rx); c.restore(); };
+  if (DAY) {
+    const wb = document.createElement("canvas"); wb.width = Math.max(1, Math.round(W / 8)); wb.height = Math.max(1, Math.round(yWB / 8)); const wc = wb.getContext("2d"); wc.scale(1 / 8, 1 / 8);
+    wc.fillStyle = "rgba(255,252,240,.75)"; wc.beginPath(); wc.moveTo(W * .04, yWB * .18); wc.lineTo(W * .30, yWB * .10); wc.lineTo(W * .36, yWB * .86); wc.lineTo(W * .09, yWB * .95); wc.fill();
+    wc.fillStyle = "rgba(255,250,236,.5)"; wc.beginPath(); wc.moveTo(W * .40, yWB * .08); wc.lineTo(W * .52, yWB * .05); wc.lineTo(W * .58, yWB * .8); wc.lineTo(W * .45, yWB * .84); wc.fill();
+    c.save(); c.globalCompositeOperation = "screen"; c.imageSmoothingQuality = "high"; c.drawImage(blurred(wb, 2), 0, 0, W, yWB); c.restore();
+    glow(cx, yWB * .6, W * .45, yWB * .9, "rgba(255,255,255,.35)", "screen");
+  } else {
+    const LX = Math.max(60, cx - W * .17); glow(LX, yWB * .52, Math.min(W * .38, 470), yWB * 1.1, "rgba(255,192,124,.6)", "screen");
+    glow(W * .9, yWB * .2, W * .5, yWB, "rgba(0,0,0,.12)", "source-over");
+    glow(W * .80, yWB * .45, W * .28, yWB * .9, "rgba(255,190,130,.08)", "screen");
+  }
+  c.globalCompositeOperation = "soft-light"; c.globalAlpha = DAY ? .35 : .1; c.fillStyle = c.createPattern(noiseCanvas(), "repeat"); c.fillRect(0, 0, W, yWB);
+  c.restore();
+  const sWB = (yWB - yh) / hcam, bb = 80 * sWB;
+  let g = c.createLinearGradient(0, yWB - bb, 0, yWB);
+  if (DAY) { g.addColorStop(0, "#fbf9f5"); g.addColorStop(.12, "#efebe4"); g.addColorStop(1, "#ddd7cd"); } else { g.addColorStop(0, "#5a4c40"); g.addColorStop(.12, "#3e342c"); g.addColorStop(1, "#2a231d"); }
+  c.fillStyle = g; c.fillRect(0, yWB - bb, W, bb); c.fillStyle = DAY ? "rgba(255,255,255,.95)" : "rgba(255,228,196,.30)"; c.fillRect(0, yWB - bb, W, 1.2); c.fillStyle = DAY ? "rgba(60,40,20,.12)" : "rgba(0,0,0,.35)"; c.fillRect(0, yWB - bb - 1, W, 1);
+  c.save(); c.beginPath(); c.rect(0, 0, W, yWB); c.clip();
+  if (!DAY) glow(Math.max(30, cx - W * .2), yWB, Math.min(W * .4, 520), bb * 3, "rgba(255,200,140,.22)", "screen"); c.restore();
+  g = c.createLinearGradient(0, yWB, 0, yWB + 22); g.addColorStop(0, DAY ? "rgba(60,40,20,.28)" : "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, yWB, W, 22);
+  const fl = (fn) => { c.save(); c.beginPath(); c.rect(0, yWB, W, H - yWB); c.clip(); fn(); c.restore(); };
+  fl(() => {
+    if (DAY) {
+      const v = c.createLinearGradient(0, yWB, 0, H); v.addColorStop(0, "rgba(255,250,240,.16)"); v.addColorStop(1, "rgba(90,60,30,.10)"); c.globalCompositeOperation = "soft-light"; c.fillStyle = v; c.fillRect(0, yWB, W, H - yWB);
+      glow(W * .2, yWB + 40, W * .16, 90, "rgba(255,252,240,.40)", "screen");
+      c.globalCompositeOperation = "multiply"; const vg = c.createRadialGradient(cx, yF, 50, cx, yF, W * .9); vg.addColorStop(0, "#fff"); vg.addColorStop(1, "#d8cbbd"); c.fillStyle = vg; c.fillRect(0, yWB, W, H - yWB);
+    } else {
+      c.save(); c.translate(cx, yF + 10); c.scale(1, .42);
+      const pg = c.createRadialGradient(0, 0, 0, 0, 0, Math.max(W * .85, 560)); pg.addColorStop(0, "#fff2e2"); pg.addColorStop(.32, "#b8977a"); pg.addColorStop(.75, "#5e4838"); pg.addColorStop(1, "#3d2e24");
+      c.globalCompositeOperation = "multiply"; c.fillStyle = pg; c.fillRect(-3000, -30000, 6000, 60000); c.restore();
+      const dg = c.createLinearGradient(0, yWB, 0, yWB + 90); dg.addColorStop(0, "rgba(20,12,6,.55)"); dg.addColorStop(1, "rgba(20,12,6,0)"); c.fillStyle = dg; c.fillRect(0, yWB, W, 90);
+      glow(Math.max(30, cx - W * .2), yWB + 30, Math.min(W * .26, 320), 46, "rgba(255,200,140,.22)", "screen");
+      glow(Math.max(30, cx - W * .2) + 60, yWB + 120, Math.min(W * .32, 380), 150, "rgba(255,190,120,.14)", "screen");
+      glow(cx - 30, yF + 6, m.width * .95, m.width * .28, "rgba(255,214,170,.20)", "screen");
+      if (PHONE) { const lg = c.createLinearGradient(0, capY, 0, H); lg.addColorStop(0, "rgba(0,0,0,0)"); lg.addColorStop(.15, "rgba(0,0,0,.1)"); lg.addColorStop(1, "rgba(0,0,0,.3)"); c.globalCompositeOperation = "source-over"; c.fillStyle = lg; c.fillRect(0, capY, W, H - capY); }
+    }
+  });
+  c.save(); c.globalCompositeOperation = "multiply";
+  const vg = c.createRadialGradient(W / 2, H * .5, Math.min(W, H) * .45, W / 2, H * .5, Math.hypot(W, H) * .62); vg.addColorStop(0, "#fff"); vg.addColorStop(1, DAY ? "#e6ddd2" : "#7a6a5e"); c.fillStyle = vg; c.fillRect(0, 0, W, H); c.restore();
+}
+
+// the station photo: its faint alpha fringe trimmed (the mockup's SVG filter, baked), and a version with the robot bay empty
+function trimAlpha(c) { const d = c.getImageData(0, 0, c.canvas.width, c.canvas.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = Math.max(0, Math.min(255, d.data[i] * 1.6 - 153)); c.putImageData(d, 0, 0); }
+function paintBay(c, im) {
+  c.save(); c.beginPath(); c.rect(0, 1004, 450, 81); c.clip(); c.translate(900, 0); c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore();
+  const x0 = 64, x1 = 836, yT = 737, yB = 848, yF = 1026;
+  // back wall and floor plate of the empty bay: the station's own white, lit from the front
+  let g = c.createLinearGradient(0, yT, 0, yB); g.addColorStop(0, "#d7d4ce"); g.addColorStop(.4, "#e8e6e2"); g.addColorStop(1, "#f1efec"); c.fillStyle = g; c.fillRect(x0, yT, x1 - x0, yB - yT);
+  g = c.createLinearGradient(0, yB, 0, yF); g.addColorStop(0, "#e9e7e3"); g.addColorStop(1, "#faf9f7"); c.fillStyle = g; c.fillRect(x0, yB, x1 - x0, yF - yB);
+  c.fillStyle = "rgba(60,54,48,.14)"; c.fillRect(x0, yB - 1, x1 - x0, 2);
+  const tb = [285, 615, 878], tf = [215, 685, 975];
+  const tray = () => { c.beginPath(); c.moveTo(tb[0] + 8, tb[2]); c.lineTo(tb[1] - 8, tb[2]); c.quadraticCurveTo(tb[1], tb[2], tb[1] + 1, tb[2] + 6); c.lineTo(tf[1], tf[2] - 10); c.quadraticCurveTo(tf[1] + 2, tf[2], tf[1] - 12, tf[2]); c.lineTo(tf[0] + 12, tf[2]); c.quadraticCurveTo(tf[0] - 2, tf[2], tf[0], tf[2] - 10); c.lineTo(tb[0] - 1, tb[2] + 6); c.quadraticCurveTo(tb[0], tb[2], tb[0] + 8, tb[2]); c.closePath(); };
+  // mop wash tray: light grey ribs, not a dark ramp
+  tray(); g = c.createLinearGradient(0, tb[2], 0, tf[2]); g.addColorStop(0, "#cfccc7"); g.addColorStop(1, "#e2e0dc"); c.fillStyle = g; c.fill();
+  c.save(); tray(); c.clip();
+  for (let k = 1; k < 9; k++) { const t = k / 9, y = tb[2] + (tf[2] - tb[2]) * t, xa = tb[0] + (tf[0] - tb[0]) * t, xb = tb[1] + (tf[1] - tb[1]) * t; c.fillStyle = "rgba(255,255,255,.5)"; c.fillRect(xa, y, xb - xa, 1.6 + t * 1.4); c.fillStyle = "rgba(60,54,48,.12)"; c.fillRect(xa, y + 1.6 + t * 1.4, xb - xa, 1.2); }
+  g = c.createLinearGradient(0, tb[2], 0, tb[2] + 24); g.addColorStop(0, "rgba(60,54,48,.18)"); g.addColorStop(1, "rgba(60,54,48,0)"); c.fillStyle = g; c.fillRect(0, tb[2], 900, 24);
+  c.restore();
+  tray(); c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = 2; c.save(); c.beginPath(); c.rect(0, tf[2] - 14, 900, 20); c.clip(); tray(); c.stroke(); c.restore();
+  [395, 505].forEach((cx) => { const w = 46, h = 9, y = yB + 6; g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#f4f4f2"); g.addColorStop(.5, "#b4b3af"); g.addColorStop(1, "#dcdbd7"); c.fillStyle = "rgba(60,54,48,.16)"; rr(c, cx - w / 2 - 2, y - 1, w + 4, h + 4, 4); c.fill(); c.fillStyle = g; rr(c, cx - w / 2, y, w, h, 3); c.fill(); });
+  // soft ambient occlusion under the lid and at the side walls
+  g = c.createLinearGradient(0, yT, 0, yT + 60); g.addColorStop(0, "rgba(60,54,48,.22)"); g.addColorStop(1, "rgba(60,54,48,0)"); c.fillStyle = g; c.fillRect(x0, yT, x1 - x0, 60);
+  g = c.createLinearGradient(x0, 0, x0 + 70, 0); g.addColorStop(0, "rgba(60,54,48,.14)"); g.addColorStop(1, "rgba(60,54,48,0)"); c.fillStyle = g; c.fillRect(x0, yT, 70, yF - yT);
+  g = c.createLinearGradient(x1, 0, x1 - 70, 0); g.addColorStop(0, "rgba(60,54,48,.12)"); g.addColorStop(1, "rgba(60,54,48,0)"); c.fillStyle = g; c.fillRect(x1 - 70, yT, 70, yF - yT);
+}
+const STATION = { src: new URL("./station.png", import.meta.url).href, docked: null, away: null, loading: null };
+function stationImages() {
+  if (STATION.loading) return STATION.loading;
+  STATION.loading = new Promise((res) => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const a = document.createElement("canvas"); a.width = im.naturalWidth; a.height = im.naturalHeight; const ac = a.getContext("2d"); ac.drawImage(im, 0, 0); trimAlpha(ac);
+        STATION.docked = a.toDataURL();
+        const b = document.createElement("canvas"); b.width = a.width; b.height = a.height; const bc = b.getContext("2d"); bc.drawImage(im, 0, 0); paintBay(bc, im); trimAlpha(bc);
+        STATION.away = b.toDataURL();
+      } catch (e) { STATION.docked = STATION.away = STATION.src; }
+      res();
+    };
+    im.onerror = () => { STATION.docked = STATION.away = ""; res(); };
+    im.src = STATION.src;
+  });
+  return STATION.loading;
+}
+
+const HTML = `
+<div class="screen" part="screen">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs class="defs">
+  <filter id="lensP" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage class="lm" data-band=".30" result="map" preserveAspectRatio="none" x="0" y="0" width="100%" height="100%"/><feDisplacementMap in="SourceGraphic" in2="map" scale="40" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="lensR" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage class="lm" data-band=".42" result="map" preserveAspectRatio="none" x="0" y="0" width="100%" height="100%"/><feDisplacementMap in="SourceGraphic" in2="map" scale="44" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="lensL" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage class="lm" data-band=".5" result="map" preserveAspectRatio="none" x="0" y="0" width="100%" height="100%"/><feDisplacementMap in="SourceGraphic" in2="map" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
+<div class="room"><canvas class="scene" aria-hidden="true"></canvas></div>
+<div class="first">
+  <header class="state t" aria-live="polite">
+    <div class="eyebrow"></div>
+    <h1><span class="ttl">…</span><span class="pc"></span><span class="batt" aria-hidden="true"></span></h1>
+    <p class="sub"></p>
+  </header>
+  <div class="ground"></div>
+  <div class="machine" role="img">
+    <div class="contact"></div><div class="contact tight"></div>
+    <img class="refl" alt=""><img class="photo" alt="">
+    <div class="tank dirty"><div class="liq"></div><i class="ts"><s></s><span>Dirty water</span><b></b></i></div>
+    <div class="tank clean"><div class="liq"></div><i class="ts"><s></s><span>Clean water</span><b></b></i></div>
+    <div class="tank det"><i class="a"><em>Std</em></i><i class="b"><em>Pet</em></i><i class="ts"><s></s><span>Detergent</span><b></b></i></div>
+    <div class="tank bag"><div class="liq"></div><i class="ts"><s></s><span>Dust bag</span><b></b></i></div>
+    <img class="warm" alt=""><img class="shade" alt="">
+    <div class="halo"></div><div class="occl"></div>
+    <div class="bayq" aria-hidden="true">${svg("home")}<span></span></div>
+  </div>
+  <div class="stacts" role="group" aria-label="Station">
+    <button class="lg cap" data-act="wash" data-pk="wash">${svg("drop")}<span>Wash mops</span></button>
+    <button class="lg cap" data-act="dry" data-pk="dry">${svg("dry")}<span>Dry</span></button>
+    <button class="lg cap" data-act="empty" data-pk="empty">${svg("empty")}<span>Empty bin</span></button>
+  </div>
+
+  <section class="lg panel main" aria-label="Map and more">
+    <div class="phead">
+      <b class="ptitle t"></b>
+      <div class="seg ptabs" role="tablist" aria-label="Panels">
+        <span class="lg well"></span><span class="lg lens"></span>
+        <button class="t" role="tab" data-tab="map">${svg("map", 24)}Map</button>
+        <button class="t" role="tab" data-tab="drive">${svg("drive", 24)}Drive</button>
+        <button class="t" role="tab" data-tab="shortcuts">${svg("bolt", 24)}Shortcuts</button>
+        <button class="t" role="tab" data-tab="care">${svg("heart", 24)}Care</button>
+      </div>
+      <button class="lg cap dnd t" data-act="dnd" data-pk="dnd">${svg("moon")}<b></b></button>
+    </div>
+    <div class="pane map">
+      <div class="planwrap">
+        <div class="plan">
+          <div class="glow"></div>
+          <canvas class="house" aria-hidden="true"></canvas>
+          <svg class="ov" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Floor plan: tap rooms to select them"><g class="fx"></g><g class="sels"></g><g class="robot"></g><rect class="zone" style="display:none"/><line class="stem" stroke="rgba(255,255,255,.95)" stroke-width="1.5"/><circle class="anchor" r="5" style="display:none"/></svg>
+          <div class="lbls"></div>
+          <div class="lg callout"><div class="ct"><b></b><small></small></div><button class="lg tint go" data-act="clean" data-pk="clean">Clean</button><button class="x" data-act="unsel" aria-label="Clear selection">${svg("close")}</button></div>
+        </div>
+        <div class="maptools">
+          <button class="lg round rbtn" data-act="zone" aria-label="Zone clean: draw a rectangle on the plan" aria-pressed="false">${svg("zone")}</button>
+          <button class="lg round rbtn" data-act="locate" data-pk="locate" aria-label="Locate robot">${svg("pin")}</button>
+          <button class="lg round rbtn" data-act="vol" aria-label="Robot volume" aria-expanded="false">${svg("vol")}</button>
+        </div>
+        <div class="lg volpop" role="dialog" aria-label="Robot volume"><span>Volume</span><input type="range" min="0" max="100" step="1" aria-label="Robot volume"><b></b></div>
+        <div class="lg banner" role="status">Plan out of date<span class="more">: export it again</span></div>
+        <div class="hint t">Drag a rectangle on the plan</div>
+      </div>
+      <div class="pfoot t"><span class="f1"></span><span class="f2"></span></div>
+      <div class="setup" style="display:none"></div>
+    </div>
+    <div class="pane drive">
+      <div class="drv">
+        <div class="cam">
+          <div class="poster">${svg("video", 20, "width:34px;height:34px;opacity:.55")}<button class="lg cap" data-act="video">${svg("play")}Start live video</button><span>Video starts only when you tap</span></div>
+          <div class="stream"></div>
+        </div>
+        <div class="dgrid">
+          <div class="joy" role="application" aria-label="Joystick: hold and drag to drive" tabindex="0">
+            <span class="lg well"></span>
+            <svg class="chev" viewBox="0 0 150 150"><path data-d="f" d="M66 22l9-8 9 8"/><path data-d="b" d="M66 128l9 8 9-8"/><path data-d="l" d="M22 66l-8 9 8 9"/><path data-d="r" d="M128 66l8 9-8 9"/></svg>
+            <div class="lg round puck"></div>
+          </div>
+          <div class="dside">
+            <div class="seg speed" role="radiogroup" aria-label="Drive speed"><span class="lg well"></span><span class="lg lens"></span><button class="on t" role="radio" aria-checked="true" data-speed="slow">Slow</button><button class="t" role="radio" aria-checked="false" data-speed="normal">Normal</button></div>
+            <button class="lg stop" data-act="dstop">${"<i></i>"}Stop</button>
+          </div>
+          <div class="lg panel inset"><canvas aria-hidden="true"></canvas></div>
+        </div>
+      </div>
+    </div>
+    <div class="pane shorts"><div class="shlist"></div><div class="sched t"></div></div>
+    <div class="pane care">
+      <div class="ctitle t"><b>Consumables</b><span>Remaining life</span></div>
+      <div class="rings"></div>
+      <div class="ctitle t" style="margin-top:20px"><b>Station</b><span class="lastc"></span></div>
+      <div class="stiles"></div>
+      <div class="ctitle t" style="margin-top:20px"><b>Next care</b><span>Lowest first</span></div>
+      <div class="nlist"></div>
+      <div class="phsh"><div class="ctitle t" style="margin-top:20px"><b>Shortcuts</b></div><div class="shlist"></div><div class="sched t"></div></div>
+    </div>
+  </section>
+
+  <section class="lg panel dock" aria-label="Clean">
+    <div class="row">
+      <button class="lg tint start" data-act="primary" data-pk="primary"><span class="orb">${svg("play", 20, "width:18px;height:18px")}</span><span class="tx"><b>Start</b><small></small></span></button>
+      <button class="lg round rbtn" data-act="stop" data-pk="stop" aria-label="Stop">${svg("stop")}</button>
+      <button class="lg round rbtn" data-act="home" data-pk="home" aria-label="Send to dock">${svg("home")}</button>
+    </div>
+    <i class="vsep v1"></i>
+    <div class="seg mode" role="radiogroup" aria-label="Cleaning mode"><span class="lg well"></span><span class="lg lens"></span></div>
+    <i class="vsep v2"></i>
+    <div class="slider" role="slider" tabindex="0" aria-label="Suction" aria-valuemin="0" aria-valuemax="3">
+      <div class="shead t"><span>Suction</span><b></b></div>
+      <div class="track"><span class="well"></span><div class="fillv"></div>
+        <i class="dt" style="left:0"></i><i class="dt" style="left:33.33%"></i><i class="dt" style="left:66.67%"></i><i class="dt" style="left:100%"></i>
+        <div class="thumb"></div>
+      </div>
+      <div class="ticks t">${SUCTION.map(([k, l], i) => `<span data-o="${k}" style="left:${(i * 100 / 3).toFixed(2)}%">${l}</span>`).join("")}</div>
+    </div>
+  </section>
+
+  <nav class="lg tabbar" aria-label="Tabs">
+    <span class="lg lens tablens"></span>
+    <button class="tab on" data-ptab="clean" aria-current="page">${svg("spark", 24)}Clean</button>
+    <button class="tab" data-ptab="map">${svg("map", 24)}Map</button>
+    <button class="tab" data-ptab="drive">${svg("drive", 24)}Drive</button>
+    <button class="tab" data-ptab="care">${svg("heart", 24)}Care</button>
+  </nav>
+</div>
+</div>`;
+
+class PipeDreameCard extends HTMLElement {
+  static getStubConfig() { return { entity_prefix: "dreame_x40_ultra", camera_entity: "camera.dreame_x40_ultra_realtime", theme: "auto" }; }
+  getCardSize() { return 12; }
+  getGridOptions() { return { columns: "full", rows: 12 }; }
+
+  setConfig(config) {
+    if (!config || typeof config !== "object") throw new Error("pipe-dreame-card: config missing");
+    const p = config.entity_prefix || "dreame_x40_ultra";
+    const id = (d, s) => (config.entities && config.entities[s]) || `${d}.${p}${s ? "_" + s : ""}`;
+    this._cfg = config;
+    this._e = {
+      vac: id("vacuum", ""), state: id("sensor", "state"), battery: id("sensor", "battery_level"), error: id("sensor", "error"), problem: id("binary_sensor", "problem"),
+      wash: id("sensor", "self_wash_base_status"), autoEmpty: id("sensor", "auto_empty_status"), room: id("sensor", "current_room"),
+      progress: id("sensor", "cleaning_progress"), area: id("sensor", "cleaned_area"), time: id("sensor", "cleaning_time"), dryProg: id("sensor", "drying_progress"),
+      history: id("sensor", "cleaning_history"), map: id("camera", "map"), mode: id("select", "cleaning_mode"), suction: id("select", "suction_level"),
+      btnWash: id("button", "self_clean"), btnDry: id("button", "manual_drying"), btnEmpty: id("button", "start_auto_empty"),
+      volume: id("number", "volume"), dnd: id("switch", "dnd"), dndStart: id("text", "dnd_start"), dndEnd: id("text", "dnd_end"),
+      shortcuts: id("sensor", "shortcuts"), schedules: id("sensor", "schedules"), maint: id("binary_sensor", "maintenance"), mop_pad: id("sensor", "mop_pad"),
+      camera: config.camera_entity || `camera.${p}_realtime`,
+    };
+    Object.keys(TANKS).forEach((k) => { if (k !== "mop_pad") this._e[k] = id("sensor", k); });
+    CARE.forEach(([k]) => { this._e[k] = id("sensor", `${k}_left`); this._e[k + "_h"] = id("sensor", `${k}_time_left`); });
+    this._M = buildModel(config);
+    this._planKey = null; this._sel = []; this._zone = null;
+    if (this._root) this._full();
+  }
+
+  set hass(h) {
+    this._hass = h;
+    if (!this._root || !this._cfg) return;
+    const used = Object.values(this._e).map((k) => h && h.states && h.states[k]);
+    const dark = !!(h && h.themes && h.themes.darkMode);
+    if (this._used && used.every((s, i) => s === this._used[i]) && dark === this._dark) return; // nothing this card shows changed
+    this._used = used; this._dark = dark;
+    this._update();
+  }
+  get hass() { return this._hass; }
+
+  connectedCallback() {
+    if (!this._root) this._build();
+    this._ro = new ResizeObserver(() => { cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(() => this._full()); });
+    this._ro.observe(this);
+    this._onVis = () => { if (document.hidden) { this._joyEnd(); this._stopVideo(); } };
+    document.addEventListener("visibilitychange", this._onVis);
+    this._onWin = () => this._full(); // iPhone toolbars show and hide without resizing the card's box
+    window.addEventListener("resize", this._onWin);
+    if (this._cfg) this._full();
+  }
+  disconnectedCallback() {
+    if (this._ro) this._ro.disconnect(); (this._rechk || []).forEach(clearTimeout);
+    document.removeEventListener("visibilitychange", this._onVis);
+    window.removeEventListener("resize", this._onWin);
+    this._joyEnd(); this._stopVideo();
+    clearTimeout(this._pendT);
+  }
+
+  // ---------- helpers ----------
+  $(s) { return this._root.querySelector(s); }
+  $$(s) { return [...this._root.querySelectorAll(s)]; }
+  st(k) { const s = this._hass && this._hass.states && this._hass.states[this._e[k] || k]; return s || null; }
+  sv(k) { const s = this.st(k); return s ? s.state : undefined; }
+  ok(k) { return !BAD.has(this.sv(k)); }
+  num(k) { const v = parseFloat(this.sv(k)); return Number.isFinite(v) ? v : null; }
+  attr(k, a) { const s = this.st(k); return s && s.attributes ? s.attributes[a] : undefined; }
+  roomName(id, fallback) { const r = this._M && this._M.rooms.find((x) => x.id === +id); if (r) return r.name; const n = this._cfg.room_names || {}; return n[id] || n[String(id)] || nice(fallback || (id != null ? `Room ${id}` : "")); }
+  get online() { return this.ok("vac"); }
+  call(pk, domain, service, data, target) {
+    if (!this._hass || !this.online || (pk && this._pend[pk])) return false; // a second tap while sending is ignored
+    if (pk) { this._pend[pk] = { t: Date.now() + 5000, used: this._used }; this._schedulePend(); }
+    try { this._hass.callService(domain, service, data, target); } catch (e) { console.warn("pipe-dreame-card:", e); }
+    this._update();
+    return true;
+  }
+  _schedulePend() {
+    clearTimeout(this._pendT);
+    const keys = Object.keys(this._pend); if (!keys.length || document.hidden) return;
+    const next = Math.min(...keys.map((k) => this._pend[k].t)) - Date.now();
+    this._pendT = setTimeout(() => { const now = Date.now(); Object.keys(this._pend).forEach((k) => { if (this._pend[k].t <= now) delete this._pend[k]; }); this._update(); this._schedulePend(); }, Math.max(50, next));
+  }
+
+  _build() {
+    this._root = this.attachShadow({ mode: "open" });
+    this._root.innerHTML = `<style>${STYLE}</style>${HTML}`;
+    this._pend = {}; this._tab = "map"; this._ptab = "clean"; this._speed = "slow"; this._trail = [];
+    const scr = this.$(".screen");
+    // lens refraction needs SVG references inside backdrop-filter: only Chromium has them
+    if (window.CSS && CSS.supports("backdrop-filter", "url(#a) blur(1px)") && !/Apple/.test(navigator.vendor || "")) {
+      scr.classList.add("fx");
+      this.$$("feImage.lm").forEach((e) => e.setAttribute("href", lensMap(+e.dataset.band)));
+    }
+    scr.addEventListener("click", (ev) => this._click(ev));
+    this.$$(".ptabs button").forEach((b) => b.addEventListener("click", () => this._setTab(b.dataset.tab)));
+    this.$$(".tabbar .tab").forEach((b) => b.addEventListener("click", () => this._setPtab(b.dataset.ptab)));
+    this.$$(".pane").forEach((p) => p.addEventListener("scroll", () => this._fade(p), { passive: true }));
+    this.$$(".seg.speed button").forEach((b) => b.addEventListener("click", () => { this._speed = b.dataset.speed; this.$$(".seg.speed button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); this._seat(); }));
+    this._bindSlider(); this._bindPlan(); this._bindJoy();
+    const vin = this.$(".volpop input");
+    vin.addEventListener("input", () => { this.$(".volpop b").textContent = vin.value; });
+    vin.addEventListener("change", () => this.call("vol", "number", "set_value", { value: +vin.value }, { entity_id: this._e.volume }));
+    stationImages().then(() => this._update());
+  }
+
+  // ---------- layout: the card's own size decides wide, mid (two-row dock) or phone ----------
+  // A foldable being opened or closed: iOS can report the old window (or side inset) for a moment, and send no event when it settles.
+  _recheck() {
+    const now = () => { const s = this._sap && getComputedStyle(this._sap); return [window.innerWidth, window.innerHeight, s && s.paddingLeft, s && s.paddingRight].join(); }, was = now();
+    (this._rechk || []).forEach(clearTimeout);
+    this._rechk = [250, 800, 2000, 4000].map((ms) => setTimeout(() => { if (this.isConnected && now() !== was) this._full(); }, ms));
+  }
+  _full() {
+    if (!this._root || !this._cfg) return;
+    const scr = this.$(".screen");
+    if (this._cfg.height) scr.style.height = this._cfg.height;
+    // dvh: on iPhone 100vh reaches behind the browser's toolbar and hides the tab bar
+    else if (this.getBoundingClientRect().height < 300) scr.style.height = `calc(${window.CSS && CSS.supports("height", "100dvh") ? "100dvh" : "100vh"} - var(--header-height, 56px) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))`;
+    else {
+      // HA gives a panel view 100vh: on iPhone that reaches behind the browser's toolbar and hides the tab bar.
+      // Keep the screen inside the visible viewport (innerHeight follows the toolbars).
+      const r = this.getBoundingClientRect(), vis = Math.floor(window.innerHeight - r.top);
+      scr.style.height = r.bottom > window.innerHeight + 1 && vis >= 300 ? vis + "px" : "";
+    }
+    // iPhone Duo held sideways: iOS keeps a clock column on one side. When the page around the card does not keep it free (kiosk
+    // dashboards zero HA's own inset), the card does: the floor still fills it, the content layer (.first) stops before it.
+    if (!this._sap || !this._sap.isConnected) { this._sap = document.createElement("i"); this._sap.style.cssText = "position:absolute;width:0;height:0;visibility:hidden;pointer-events:none;padding:0 var(--ihg-sa-r,env(safe-area-inset-right,0px)) 0 var(--ihg-sa-l,env(safe-area-inset-left,0px))"; scr.appendChild(this._sap); }
+    const sc = getComputedStyle(this._sap), br = this.getBoundingClientRect(); this._recheck();
+    scr.style.setProperty("--sar", Math.max(0, Math.round(parseFloat(sc.paddingRight) - Math.max(0, (window.innerWidth - br.right)))) + "px");
+    scr.style.setProperty("--sal", Math.max(0, Math.round(parseFloat(sc.paddingLeft) - Math.max(0, br.left))) + "px");
+    scr.classList.toggle("cover", (parseFloat(scr.style.getPropertyValue("--sar")) >= 40 && scr.clientWidth < 600 || scr.clientWidth >= 600 && scr.clientWidth < 760 && scr.clientHeight >= 860 && scr.clientHeight <= 1080) && scr.clientHeight > scr.clientWidth); // also the open Duo held upright (≈669×951): the same big-station layout // before measuring: .first takes the full width there
+    const W = this.$(".first").clientWidth, H = scr.clientHeight; if (!W || !H) return;
+    const phone = scr.classList.contains("cover") || Math.min(W, H) < 600 && (W < 900 || (W < 1000 && H <= 520)), mid = !phone && W < 1200, compact = !phone && W < 1000 && H >= 600; // compact: iPhone Duo open screen
+    scr.classList.toggle("phone", phone); scr.classList.toggle("narrow", W < 420); scr.classList.toggle("mid", mid); scr.classList.toggle("wide", !phone && !mid);
+    scr.classList.toggle("land", phone && W > H && H <= 520); scr.classList.toggle("low", phone && W > H && H < 460); // low: iPhone on its side
+    scr.classList.toggle("compact", compact); scr.classList.toggle("tall", compact && H > W);
+    this._W = W; this._H = H; this._phone = phone; this._tall = compact && H > W;
+    this.$(".main").style.top = ""; // set by the portrait layout; cleared before the plan is drawn for the new size
+    this._applyTabs();
+    this._update(true);
+    this._layout();
+    this._update(true); // positions of labels and callout depend on the layout
+  }
+
+  _layout() {
+    const scr = this.$(".screen"), W = this._W, H = this._H, phone = this._phone;
+    const mach = this.$(".machine"), sa = this.$(".stacts"), gd = this.$(".ground"), main = this.$(".main"), dock = this.$(".dock");
+    let mw, mx, my;
+    if (this._tall) { // portrait: station top right under the title, its buttons on the same floor line at the left, panel full width below
+      const st = this.$(".state"), h1 = st.querySelector("h1");
+      mw = Math.min(165, W * .25); mx = W - 32 - mw / 2; my = st.offsetTop + h1.offsetTop + h1.offsetHeight + 14;
+      st.style.maxWidth = (mx - mw / 2 - 56) + "px";
+      main.style.left = ""; main.style.bottom = (dock.offsetHeight + 34) + "px"; main.style.top = Math.round(my + mw * 1.2056 * .985 + 30) + "px";
+    } else if (!phone) {
+      const cmp = scr.classList.contains("compact"); // Duo open on its side: a wider left column for a bigger station (0.1.17)
+      const mainL = Math.round(W >= 1200 ? Math.max(W * .506, W - 760) : W * (cmp ? .5 : .47));
+      main.style.left = mainL + "px"; main.style.bottom = (dock.offsetHeight + 38) + "px";
+      this.$(".state").style.maxWidth = (mainL - 60) + "px"; // before measuring it: the subtitle wraps on the Duo
+      const dockTop = H - 20 - dock.offsetHeight, stateBottom = this.$(".state").offsetTop + this.$(".state").offsetHeight;
+      const top = stateBottom + (cmp ? 4 : 28), feetMax = dockTop - (cmp ? 10 + 40 + 8 : 24 + 44 + 22); // compact: tight gaps, a bigger station (0.1.21) // station buttons (44, compact 40) sit 22 (14) below the feet, 24 (16) above the dock
+      mw = Math.min(520, (feetMax - top) / (1.2056 * .985), mainL - 80);
+      mx = cmp ? mainL / 2 : Math.max(mw / 2 + 40, Math.min(320, mainL / 2)); my = top + Math.max(0, (feetMax - top - mw * 1.2056 * .985) / 2); // compact: centred between the screen edge and the panel
+    } else {
+      main.style.left = main.style.bottom = "";
+      this.$(".state").style.maxWidth = scr.classList.contains("low") ? (dock.offsetLeft - 38) + "px" : ""; // before measuring it
+      const cov = scr.classList.contains("cover"), dockTop = H - 96 - dock.offsetHeight, stateBottom = this.$(".state").offsetTop + this.$(".state").offsetHeight;
+      let top = stateBottom + 40, avail = dockTop - (16 + 44 + 14) - top;
+      const tight = avail < 134; scr.classList.toggle("tight", tight); // short phone screen: tighten so the station buttons clear Start
+      if (tight) { top = stateBottom + 10; avail += 30; }
+      mw = Math.max(90, Math.min(268, avail * 900 / 1085, W - 32));
+      mx = W / 2; my = top + Math.max(0, (avail - mw * 1085 / 900) / 2);
+      if (scr.classList.contains("land")) { // short landscape: the station fills the column left of the controls
+        top = stateBottom + 12; avail = H - 104 - top;
+        mw = Math.min(avail * 900 / 1085, dock.offsetLeft - 32); mx = dock.offsetLeft / 2; my = top + Math.max(0, (avail - mw * 1085 / 900) / 2);
+      }
+      if (cov) { // folded Duo: the station takes everything between the title, the column under the clock and the controls
+        const R = W - 92; top = stateBottom + 8; avail = dock.offsetTop - 14 - top;
+        mw = Math.min(avail * 900 / 1085, R - 24); mx = R / 2 + 4; my = top + (avail - mw * 1085 / 900);
+        scr.classList.remove("tight");
+      }
+    }
+    mw = Math.max(phone ? 90 : 110, mw);
+    mach.classList.toggle("big", mw >= 490); // room for "Clean water · OK" in every window
+    mach.classList.toggle("tiny", mw < 240);
+    mach.style.width = mw + "px"; mach.style.left = (mx - mw / 2) + "px"; mach.style.top = my + "px"; mach.style.setProperty("--mw", mw + "px");
+    const mh = mw * 1085 / 900, feet = my + mh * .985;
+    gd.style.left = mx + "px"; gd.style.top = feet + "px"; gd.style.width = mw * .98 + "px";
+    sa.style.left = mx + "px"; sa.style.top = (feet + (this._tall || phone ? 14 : scr.classList.contains("compact") ? 8 : 22)) + "px";
+    sa.classList.remove("noicon"); if (!phone && !this._tall && sa.offsetWidth > 2 * Math.min(mx, this.$(".main").offsetLeft - mx) - 32) sa.classList.add("noicon"); // 16 px clear of the edge and the panel
+    if (this._tall) { sa.style.left = (40 + sa.offsetWidth / 2) + "px"; sa.style.top = (feet - 44) + "px"; }
+    if (phone && scr.classList.contains("land")) { sa.style.left = (dock.offsetLeft + dock.offsetWidth / 2) + "px"; sa.style.top = (dock.offsetTop - 58) + "px"; } // station buttons above Start
+    if (phone && scr.classList.contains("cover")) { sa.style.left = (W - 90) + "px"; sa.style.top = "166px"; } // centred under iOS's clock
+    this._seat();
+    this._slabLens();
+    drawScene(this.$(".scene"), this.$(".screen").clientWidth, H, { left: this.$(".first").offsetLeft + mx - mw / 2, top: my, width: mw, height: mh }, this._day, phone || this._tall); // a small station needs the phone floor to stand on it
+    this._planKey = null; // size changed: redraw the plan
+  }
+  _seat() {
+    this.$$(".seg").forEach((s) => { const on = s.querySelector("button.on"), l = s.querySelector(".lens"); if (!l) return; if (!on || !on.offsetWidth) { l.style.display = "none"; return; } l.style.display = ""; l.style.left = on.offsetLeft + "px"; l.style.width = on.offsetWidth + "px"; l.style.top = on.offsetTop + "px"; l.style.bottom = "auto"; l.style.height = on.offsetHeight + "px"; });
+    const tl = this.$(".tablens"), t0 = this.$(".tab.on"); if (t0 && t0.offsetWidth) { tl.style.left = t0.offsetLeft + "px"; tl.style.width = t0.offsetWidth + "px"; }
+  }
+  _slabLens() {
+    const scr = this.$(".screen"), defs = this.$(".defs"); defs.querySelectorAll(".px").forEach((f) => f.remove());
+    this.$$(".lg.panel").forEach((e) => e.style.removeProperty("--pf"));
+    if (!scr.classList.contains("fx") || this._phone) return;
+    [this.$(".main"), this.$(".dock")].forEach((e, n) => {
+      const w = Math.round(e.offsetWidth), h = Math.round(e.offsetHeight); if (!w || !h) return;
+      const r = parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, id = "px" + n;
+      defs.insertAdjacentHTML("beforeend", `<filter class="px" id="${id}" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${lensPx(w, h, r, 24)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G"/></filter>`);
+      e.style.setProperty("--pf", `url(#${id}) ` + getComputedStyle(scr).getPropertyValue("--p-filter"));
+    });
+  }
+  _setTab(t) {
+    if (this._tab === "drive" && t !== "drive") { this._joyEnd(); this._stopVideo(); }
+    this._tab = t; this._applyTabs(); this._seat(); this._update(true);
+  }
+  _setPtab(t) {
+    if (this._ptab === "drive" && t !== "drive") { this._joyEnd(); this._stopVideo(); }
+    this._ptab = t; if (t !== "clean") this._tab = t;
+    this.$$(".tabbar .tab").forEach((b) => { b.classList.toggle("on", b.dataset.ptab === t); b.toggleAttribute("aria-current", b.dataset.ptab === t); });
+    this._applyTabs(); this._seat(); this._update(true);
+  }
+  _applyTabs() {
+    const scr = this.$(".screen"); let tab = this._tab;
+    if (this._phone && tab === "shortcuts") tab = this._tab = "care";
+    ["map", "drive", "shortcuts", "care"].forEach((t) => scr.classList.toggle("tab-" + t, t === tab));
+    ["clean", "map", "drive", "care"].forEach((t) => scr.classList.toggle("pt-" + t, this._phone && t === this._ptab));
+    this.$$(".ptabs button").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
+    this.$(".ptitle").textContent = { map: "Map", drive: "Drive", care: "Care", shortcuts: "Shortcuts" }[tab];
+    if (tab !== "drive") this._stopVideo();
+  }
+
+  _fade(p = this.$$(".pane").find((e) => e.offsetWidth)) { // folded Duo: the edge with more to scroll to fades, so no line of text is cut across
+    if (!p) return; p.classList.toggle("ft", p.scrollTop > 2); p.classList.toggle("fb", p.scrollTop + p.clientHeight < p.scrollHeight - 2);
+  }
+
+  // ---------- state ----------
+  _phase() {
+    if (!this.online) return { key: "unavailable", title: "Unavailable" };
+    const vac = this.sv("vac"), st = this.sv("state"), wash = this.sv("wash"), ae = this.sv("autoEmpty");
+    if (vac === "error" || st === "error" || (this.sv("problem") === "on" && this.attr("problem", "type") === "error")) return { key: "error", title: "Error" };
+    if (wash === "washing" || st === "washing") return { key: "washing", title: "Washing mops" };
+    if (wash === "drying" || st === "drying") return { key: "drying", title: "Drying" };
+    if (st === "washing_paused" || wash === "paused") return { key: "wash_paused", title: "Paused" };
+    if (ae === "active" || st === "auto_emptying" || st === "emptying") return { key: "emptying", title: "Emptying" };
+    if (st === "remote_control") return { key: "remote", title: "Driving" }; // HA shows the vacuum as cleaning while it is driven by hand
+    if (vac === "cleaning") return { key: "cleaning", title: "Cleaning" };
+    if (vac === "paused") return { key: "paused", title: "Paused" };
+    if (vac === "returning") return { key: "returning", title: "Returning" };
+    if (vac === "docked") return { key: "docked", title: "Docked" };
+    return { key: "idle", title: "Idle" };
+  }
+  get _day() { const t = this._cfg && this._cfg.theme; return t === "day" || (t !== "evening" && !!this._hass && !!this._hass.themes && this._hass.themes.darkMode === false); }
+
+  _update(force) {
+    if (!this._root || !this._cfg) return;
+    const scr = this.$(".screen"), M = this._M, on = this.online;
+    // pending "sending" marks end when an entity this card uses changed
+    Object.keys(this._pend).forEach((k) => { if (this._pend[k].used !== this._used) delete this._pend[k]; });
+    const day = this._day; if (scr.classList.contains("day") !== day) { scr.classList.toggle("day", day); if (this._W) { this._layout(); force = true; } }
+    const ph = this._phase(), docked = ["docked", "washing", "drying", "emptying", "wash_paused", "unavailable"].includes(ph.key) || (ph.key === "idle" && this.sv("vac") !== "idle");
+    scr.classList.toggle("unav", !on); scr.classList.toggle("away", !docked);
+    // header
+    this.$(".eyebrow").textContent = this.attr("vac", "friendly_name") || "Dreame";
+    const ttl = this.$(".ttl"); ttl.textContent = ph.title; ttl.classList.toggle("err", ph.key === "error");
+    const bat = this.num("battery"), pc = this.$(".pc"), bt = this.$(".batt");
+    pc.innerHTML = bat == null ? "" : `${Math.round(bat)}<u>%</u>`; bt.style.display = bat == null ? "none" : ""; bt.style.setProperty("--bf", (bat || 0) + "%"); bt.classList.toggle("low", bat != null && bat < 20);
+    this.$(".sub").textContent = this._subline(ph);
+    if ((["compact", "low", "cover"].some((c) => scr.classList.contains(c))) && this._W) { const sh = this.$(".state").offsetHeight; if (sh !== this._stH) { this._stH = sh; this._layout(); force = true; } } // the wrapped title or subtitle moved the station
+    this._station(ph, docked);
+    this._dock(ph);
+    this._mapPane(ph, docked, force);
+    this._dnd();
+    this._drivePane(ph);
+    this._carePane();
+    this._shortcuts();
+    // pending marks on buttons
+    this.$$("[data-pk]").forEach((b) => { const p = !!this._pend[b.dataset.pk]; b.classList.toggle("sending", p); b.toggleAttribute("aria-busy", p); });
+    this._fade();
+  }
+  _modeKey() { const v = this.sv("mode"); if (MODE_LABEL[v]) return v; const a = String(this.attr("vac", "cleaning_mode") || "").toLowerCase().replace(/ /g, "_"); return MODE_LABEL[a] ? a : null; }
+  _subline(ph) {
+    if (ph.key === "unavailable") return "The robot is not reachable";
+    if (ph.key === "error") return this.attr("error", "description") || nice(String(this.sv("error") || "").replace(/_/g, " ")) || "Check the robot";
+    const mode = MODE_WORD[this._modeKey()] || "", suc = this.ok("suction") ? (SUCTION.find((s) => s[0] === this.sv("suction")) || [])[1] : null;
+    const ms = [mode, suc && suc + " suction"].filter(Boolean);
+    if (["cleaning", "paused", "returning"].includes(ph.key)) {
+      const parts = [];
+      const rid = this.attr("room", "room_id");
+      if (this.ok("room") && rid != null) parts.push(this.roomName(rid, this.attr("room", "room_name")));
+      if (this.ok("progress")) parts.push(`${Math.round(this.num("progress"))} %`);
+      if (this.ok("area") && this.num("area") > 0) parts.push(`${Math.round(this.num("area"))} m²`);
+      if (this.ok("time") && this.num("time") > 0) parts.push(`${Math.round(this.num("time"))} min`);
+      if (ph.key === "returning") parts.unshift("Going back to the dock");
+      return (parts.length ? parts : ms).join(" · ");
+    }
+    if (ph.key === "drying") return ["Drying the mops", this.ok("dryProg") && `${Math.round(this.num("dryProg"))} %`].filter(Boolean).join(" · ");
+    if (ph.key === "washing") return "Washing the mops in the station";
+    if (ph.key === "emptying") return "Emptying the dust bin into the bag";
+    if (ph.key === "remote") return "Remote control";
+    return [...ms, ph.key === "docked" && "Ready"].filter(Boolean).join(" · ");
+  }
+  _look(key) { const s = this.sv(key); const t = TANKS[key][s]; return t || (BAD.has(s) ? ["–", "off"] : [nice(String(s).replace(/_/g, " ")), "warn"]); }
+  _station(ph, docked) {
+    const img = docked ? STATION.docked : STATION.away;
+    if (img != null && this._img !== img) { this._img = img; this.$$(".machine img").forEach((e) => { e.src = img; }); }
+    this.$(".machine").setAttribute("aria-label", `Dreame station, robot ${docked ? "docked" : ph.key === "returning" ? "returning" : "out"}`);
+    const bq = this.$(".bayq"); bq.querySelector("span").textContent = ph.key === "returning" ? "Returning" : "Robot away";
+    // the robot reports one detergent state for both compartments (standard + pet odor)
+    [["dirty_water_tank_status", "dirty", "Dirty water"], ["clean_water_tank_status", "clean", "Clean water"], ["dust_bag_status", "bag", "Dust bag"], ["detergent_status", "det", "Detergent pod (standard and pet odor)"]].forEach(([k, c, n]) => {
+      const [w, look] = this._look(k), e = this.$(".tank." + c); e.className = `tank ${c} s-${look}`; e.querySelector("b").textContent = w; e.setAttribute("aria-label", `${n}: ${w}`);
+    });
+    const wash = this.sv("wash"), on = this.online;
+    const set = (act, label, dis, ent) => { const b = this.$(`.stacts [data-act="${act}"]`); b.querySelector("span").textContent = label; b.disabled = !on || dis || !this.st(ent) || this.sv(ent) === "unavailable"; }; // never pressed reads unknown
+    set("wash", wash === "washing" ? "Pause wash" : wash === "paused" ? "Resume wash" : "Wash mops", false, "btnWash");
+    set("dry", wash === "drying" ? "Stop drying" : "Dry", false, "btnDry");
+    set("empty", ph.key === "emptying" ? "Emptying" : "Empty bin", ph.key === "emptying", "btnEmpty");
+  }
+  _primary(ph) {
+    if (["cleaning", "returning", "washing"].includes(ph.key)) return ["Pause", "pause", "pause"];
+    if (["paused", "wash_paused"].includes(ph.key)) return ["Resume", "start", "play"];
+    return ["Start", "start", "play"];
+  }
+  _dock(ph) {
+    const on = this.online, M = this._M;
+    const [label, , icon] = this._primary(ph), st = this.$(".start");
+    st.querySelector("b").textContent = label; st.querySelector(".orb").innerHTML = svg(icon, 20, "width:18px;height:18px");
+    const rid = this.attr("room", "room_id"), room = this.ok("room") && rid != null ? this.roomName(rid, this.attr("room", "room_name")) : "";
+    st.querySelector("small").textContent = ph.key === "cleaning" ? [room, this.ok("progress") && `${Math.round(this.num("progress"))} %`].filter(Boolean).join(" · ") || "Cleaning"
+      : ph.key === "paused" ? (room ? `Paused · ${room}` : "Paused") : ph.key === "returning" ? "Going back to the dock" : ph.key === "washing" ? "Pause the mop wash"
+        : ph.key === "wash_paused" ? "Resume the mop wash" : `Whole house${M ? ` · ${M.rooms.length} rooms` : ""}`;
+    st.disabled = !on; st.setAttribute("aria-label", `${label}: ${st.querySelector("small").textContent}`);
+    const busy = ["cleaning", "paused", "returning", "washing", "drying", "wash_paused", "remote"].includes(ph.key);
+    this.$('[data-act="stop"]').disabled = !on || !busy;
+    this.$('[data-act="home"]').disabled = !on || ph.key === "docked";
+    // mode
+    const seg = this.$(".seg.mode"), opts = (this.attr("mode", "options") || Object.keys(MODE_LABEL)).filter((o) => MODE_LABEL[o]), cur = on ? this._modeKey() : null;
+    const key = opts.join() + "|" + this._phone;
+    if (seg.dataset.k !== key) { seg.dataset.k = key; seg.querySelectorAll("button").forEach((b) => b.remove()); opts.forEach((o) => seg.insertAdjacentHTML("beforeend", `<button class="t" role="radio" data-act="mode" data-o="${o}" data-pk="mode:${o}">${MODE_LABEL[o]}</button>`)); }
+    const mOk = on && this.ok("mode");
+    seg.querySelectorAll("button").forEach((b) => { const s = b.dataset.o === cur; b.classList.toggle("on", s); b.setAttribute("aria-checked", s); b.disabled = !mOk; });
+    // suction (committed on release)
+    const sl = this.$(".slider"), sOk = on && this.ok("suction"), sv = this.sv("suction"), si = Math.max(0, SUCTION.findIndex((s) => s[0] === sv));
+    sl.classList.toggle("disabled", !sOk); sl.setAttribute("aria-disabled", !sOk); sl.tabIndex = sOk ? 0 : -1;
+    if (!this._drag) this._thumb(this.ok("suction") ? si : null);
+    sl.querySelector(".shead b").textContent = this.ok("suction") ? SUCTION[si][1] : on && this.sv("suction") === "unavailable" ? "Not in this mode" : "–";
+    sl.setAttribute("aria-valuenow", si); sl.setAttribute("aria-valuetext", this.ok("suction") ? SUCTION[si][1] : "unavailable");
+    sl.querySelectorAll(".ticks span").forEach((t, i) => { t.classList.toggle("on", this.ok("suction") && i === si); t.classList.toggle("sending", !!this._pend["suction:" + t.dataset.o]); });
+    this._seat();
+  }
+  _thumb(i) {
+    const pc = i == null ? 0 : i * 100 / 3;
+    this.$(".thumb").style.left = pc + "%"; this.$(".thumb").style.display = i == null ? "none" : ""; this.$(".fillv").style.width = pc + "%";
+  }
+  _bindSlider() {
+    const sl = this.$(".slider"), tr = this.$(".track");
+    const idx = (ev) => { const r = tr.getBoundingClientRect(); return Math.max(0, Math.min(3, Math.round((ev.clientX - r.left) / r.width * 3))); };
+    const commit = (i) => { const o = SUCTION[i][0]; if (o !== this.sv("suction")) this.call("suction:" + o, "select", "select_option", { option: o }, { entity_id: this._e.suction }); };
+    tr.addEventListener("pointerdown", (ev) => { if (sl.classList.contains("disabled")) return; this._drag = { id: ev.pointerId, i: idx(ev) }; tr.setPointerCapture(ev.pointerId); this._thumb(this._drag.i); ev.preventDefault(); });
+    tr.addEventListener("pointermove", (ev) => { if (!this._drag || this._drag.id !== ev.pointerId) return; this._drag.i = idx(ev); this._thumb(this._drag.i); });
+    const end = (ev, ok) => { if (!this._drag || this._drag.id !== ev.pointerId) return; const i = this._drag.i; this._drag = null; if (ok) commit(i); this._update(); };
+    tr.addEventListener("pointerup", (ev) => end(ev, true));
+    tr.addEventListener("pointercancel", (ev) => end(ev, false));
+    sl.addEventListener("keydown", (ev) => {
+      if (sl.classList.contains("disabled")) return;
+      const cur = Math.max(0, SUCTION.findIndex((s) => s[0] === this.sv("suction"))), d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[ev.key];
+      if (d) { ev.preventDefault(); const i = Math.max(0, Math.min(3, cur + d)); if (i !== cur) commit(i); }
+    });
+  }
+
+  // ---------- clicks ----------
+  _click(ev) {
+    const b = ev.target.closest("[data-act]"); if (!b || b.disabled) return;
+    const E = this._e, vac = { entity_id: E.vac }, ph = this._phase();
+    switch (b.dataset.act) {
+      case "primary": { const [, svc] = this._primary(ph); this.call("primary", "vacuum", svc, {}, vac); break; }
+      case "stop": this.call("stop", "vacuum", "stop", {}, vac); break;
+      case "home": this.call("home", "vacuum", "return_to_base", {}, vac); break;
+      case "locate": this.call("locate", "vacuum", "locate", {}, vac); break;
+      case "mode": if (b.dataset.o !== this._modeKey()) this.call("mode:" + b.dataset.o, "select", "select_option", { option: b.dataset.o }, { entity_id: E.mode }); break;
+      case "wash": this.call("wash", "button", "press", {}, { entity_id: E.btnWash }); break;
+      case "dry": this.call("dry", "button", "press", {}, { entity_id: E.btnDry }); break;
+      case "empty": this.call("empty", "button", "press", {}, { entity_id: E.btnEmpty }); break;
+      case "dnd": if (this.ok("dnd")) this.call("dnd", "switch", this.sv("dnd") === "on" ? "turn_off" : "turn_on", {}, { entity_id: E.dnd }); break;
+      case "vol": { const p = this.$(".volpop"), open = !p.classList.contains("on"); p.classList.toggle("on", open); b.setAttribute("aria-expanded", open); this._update(true); break; }
+      case "zone": this._zoneMode(!this._zoning); break;
+      case "unsel": this._sel = []; this._zone = null; this._update(true); break;
+      case "clean":
+        if (this._zone) {
+          const z = this._zone, box = [Math.min(z[0], z[2]), Math.min(z[1], z[3]), Math.max(z[0], z[2]), Math.max(z[1], z[3])].map(Math.round);
+          if (this.call("clean", "vacuum", "send_command", { command: "clean_zone", params: { zones: [box] } }, vac)) { this._zone = null; this._zoneMode(false); }
+        } else if (this._sel.length) {
+          if (this.call("clean", "vacuum", "send_command", { command: "clean_segment", params: { segments: this._sel.slice() } }, vac)) { this._sel = []; this._update(true); }
+        }
+        break;
+      case "video": this._startVideo(); break;
+      case "unvideo": this._stopVideo(); break;
+      case "sound": this._sound(!this._listening); break;
+      case "photo": this._photo(); break;
+      case "dstop": this._joyEnd(true); break;
+      case "run": this.call("run:" + b.dataset.id, "vacuum", "send_command", { command: "start_shortcut", params: { id: +b.dataset.id } }, vac); break;
+    }
+  }
+
+  // ---------- map pane ----------
+  _zoneMode(on) {
+    this._zoning = on; this.$(".screen").classList.toggle("zoning", on);
+    this.$('[data-act="zone"]').setAttribute("aria-pressed", on);
+    if (on) this._sel = []; else this._zone = null;
+    this._update(true);
+  }
+  _SP(x, y) { const M = this._M, PS = this._PS; return this._ROT ? [(M.maxY - y) * PS, (M.maxX - x) * PS] : [(x - M.minX) * PS, (M.maxY - y) * PS]; }
+  _PW(sx, sy) { const M = this._M, PS = this._PS; return this._ROT ? [M.maxX - sy / PS, M.maxY - sx / PS] : [sx / PS + M.minX, M.maxY - sy / PS]; }
+  _bindPlan() {
+    const ov = this.$(".ov");
+    const pt = (ev) => { const r = ov.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
+    ov.addEventListener("pointerdown", (ev) => { if (!this._M || !this._PS) return; this._pd = { id: ev.pointerId, a: pt(ev), b: pt(ev) }; if (this._zoning) { ov.setPointerCapture(ev.pointerId); ev.preventDefault(); } });
+    ov.addEventListener("pointermove", (ev) => {
+      if (!this._pd || this._pd.id !== ev.pointerId) return; this._pd.b = pt(ev);
+      if (this._zoning) { const [a, b] = [this._PW(...this._pd.a), this._PW(...this._pd.b)]; this._zone = [a[0], a[1], b[0], b[1]]; this._drawZone(); }
+    });
+    ov.addEventListener("pointerup", (ev) => {
+      const d = this._pd; this._pd = null; if (!d || d.id !== ev.pointerId) return;
+      const moved = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]);
+      if (this._zoning) { if (moved < 8) this._zone = null; this._update(true); return; }
+      if (moved > 10) return;
+      const [x, y] = this._PW(...d.b), room = this._M.rooms.find((r) => inPoly(x, y, r.poly));
+      if (!room) { this._sel = []; } else { const i = this._sel.indexOf(room.id); i >= 0 ? this._sel.splice(i, 1) : this._sel.push(room.id); }
+      this._update(true);
+    });
+    ov.addEventListener("pointercancel", () => { this._pd = null; });
+  }
+  _drawZone() {
+    const z = this._zone, r = this.$(".ov .zone");
+    if (!z) { r.style.display = "none"; return; }
+    const a = this._SP(z[0], z[1]), b = this._SP(z[2], z[3]);
+    r.setAttribute("x", Math.min(a[0], b[0])); r.setAttribute("y", Math.min(a[1], b[1])); r.setAttribute("width", Math.abs(a[0] - b[0])); r.setAttribute("height", Math.abs(a[1] - b[1])); r.style.display = "";
+  }
+  _mapAttrs() {
+    let rooms = this.attr("map", "rooms");
+    if (typeof rooms === "string") { try { rooms = JSON.parse(rooms); } catch (e) { rooms = null; } }
+    const pos = this.attr("map", "vacuum_position");
+    let done = this.attr("map", "completed_segments"); if (done == null) done = this.attr("vac", "completed_segments");
+    return { mapId: this.attr("map", "map_id"), rooms, pos: pos && Number.isFinite(+pos.x) ? pos : null, done: Array.isArray(done) ? done.map(Number) : [] };
+  }
+  _mapPane(ph, docked, force) {
+    const M = this._M, setup = this.$(".setup");
+    setup.style.display = M ? "none" : "flex";
+    this.$(".planwrap").style.display = M ? "" : "none";
+    if (!M) { setup.innerHTML = "<div><b>Add the plan to the card config.</b><br>Run <b>tools/export_plan.py</b> on the add-on's map and paste its output under <b>plan:</b>.</div>"; this.$(".pfoot .f1").textContent = ""; this.$(".pfoot .f2").textContent = ""; return; }
+    const mp = this._mapAttrs();
+    // staleness: a known map id or room list that differs from the plan's. Unknown is not stale
+    const roomIds = mp.rooms && typeof mp.rooms === "object" ? Object.keys(mp.rooms).map(String).sort().join() : null;
+    const stale = (mp.mapId != null && String(mp.mapId) !== String(M.map_id)) || (roomIds != null && roomIds !== M.rooms.map((r) => String(r.id)).sort().join());
+    this.$(".banner").classList.toggle("on", stale);
+    this.$('[data-act="vol"]').disabled = !this.online;
+    this.$('[data-act="locate"]').disabled = !this.online;
+    this.$('[data-act="zone"]').disabled = !this.online;
+    this.$('.callout [data-act="clean"]').disabled = !this.online;
+    const wrap = this.$(".planwrap"); if (!wrap.offsetWidth) { this._planKey = null; return; }
+    const robotIn = docked && this.online;
+    const key = [wrap.clientWidth, wrap.clientHeight, robotIn, this._day, stale].join();
+    if (key !== this._planKey) { this._planKey = key; this._drawPlan(robotIn, stale); }
+    // trail: positions this card has seen while open, cleared when a new task starts
+    const cleaning = ["cleaning", "paused", "returning"].includes(ph.key);
+    if (cleaning && !this._wasCleaning) this._trail = [];
+    this._wasCleaning = cleaning;
+    if (cleaning && mp.pos) { const l = this._trail[this._trail.length - 1]; if (!l || l[0] !== +mp.pos.x || l[1] !== +mp.pos.y) this._trail.push([+mp.pos.x, +mp.pos.y]); }
+    this._overlay(ph, mp, docked);
+    const f1 = this.$(".pfoot .f1"), f2 = this.$(".pfoot .f2");
+    const rid = this.attr("room", "room_id");
+    if (cleaning) {
+      f1.innerHTML = `<b>${esc(ph.title)}</b>${this.ok("room") && rid != null ? " · " + esc(this.roomName(rid, this.attr("room", "room_name"))) : ""}`;
+      f2.innerHTML = [this.ok("area") && `<b>${Math.round(this.num("area"))} m²</b>`, this.ok("time") && `<b>${Math.round(this.num("time"))} min</b>`].filter(Boolean).join(" · ");
+    } else {
+      f1.innerHTML = this._zoning ? "<b>Zone</b> · drag a rectangle, then Clean zone" : `<b>${M.rooms.length} rooms</b> · tap a room to clean it`;
+      f2.innerHTML = this._lastClean();
+    }
+    // volume popover
+    const vol = this.num("volume"), vin = this.$(".volpop input");
+    if (this._root.activeElement !== vin) { vin.value = vol == null ? 0 : vol; this.$(".volpop b").textContent = vol == null ? "–" : Math.round(vol); }
+    vin.disabled = !this.online || !this.ok("volume"); vin.classList.toggle("sending", !!this._pend.vol);
+    this._placeTools();
+  }
+  _dnd() {
+    // do not disturb capsule
+    const dnd = this.$(".dnd"), ds = this.sv("dndStart"), de = this.sv("dndEnd");
+    dnd.querySelector("b").textContent = !BAD.has(ds) && !BAD.has(de) ? `${ds}–${de}` : "Do not disturb";
+    dnd.classList.toggle("off", this.sv("dnd") !== "on"); dnd.disabled = !this.online || !this.ok("dnd");
+    dnd.setAttribute("aria-label", `Do not disturb ${this.sv("dnd") === "on" ? "on" : "off"}${!BAD.has(ds) ? `, ${ds} to ${de}` : ""}. Tap to turn it ${this.sv("dnd") === "on" ? "off" : "on"}`);
+  }
+  _lastClean() {
+    const h = this.st("history"); if (!h || !h.attributes) return "";
+    const recs = Object.values(h.attributes).filter((v) => v && typeof v === "object" && "timestamp" in v).sort((a, b) => b.timestamp - a.timestamp);
+    const r = recs[0]; if (!r) return "";
+    return `Last clean <b>${esc(r.cleaned_area)}</b> · <b>${esc(r.cleaning_time)}</b>`;
+  }
+  get _cover() { return this.$(".screen").classList.contains("cover"); }
+  _coLow() { const c = this.$(".screen").classList; return c.contains("cover") || c.contains("compact") && !c.contains("tall"); } // Duo on its side: the callout sits under the plan
+  _drawPlan(robotIn, stale) {
+    const M = this._M, wrap = this.$(".planwrap"), plan = this.$(".plan");
+    const W = wrap.clientWidth, H = wrap.clientHeight, m = this._coLow() ? 8 : 10, top = this._coLow() && !stale ? m : 72; // room above the plan for the callout (compact: only for the banner)
+    const fit = (rot, w = W, h = H - top + m) => Math.min((w - 2 * m) / (rot ? M.HH : M.HW), (h - 2 * m) / (rot ? M.HW : M.HH));
+    this._ROT = fit(true) >= fit(false);
+    let PS = fit(this._ROT), low = 0, side = false;
+    if (this._cover) { // folded Duo: the plan, either way up, beside the clock or under it, whichever draws it larger
+      const C = [[true, W - 62, H, 0], [false, W - 62, H, 0], [true, W, H - 88, 88], [false, W, H - 88, 88]].map(([q, w, h, t]) => ({ q, t, s: fit(q, w, h) })), b = C.reduce((a, c) => (c.s > a.s * 1.02 ? c : a));
+      this._ROT = b.q; PS = b.s; low = b.t; side = !b.t;
+    }
+    PS = this._PS = Math.max(.001, PS);
+    const pw = (this._ROT ? M.HH : M.HW) * PS, ph = (this._ROT ? M.HW : M.HH) * PS;
+    plan.style.width = pw + "px"; plan.style.height = ph + "px"; plan.style.left = (side ? Math.max(m, (W - 62 - pw) / 2) : (W - pw) / 2) + "px"; plan.style.top = Math.round(this._cover ? low + (H - low - ph) / 2 : top + (H - top - ph) / 2) + "px";
+    const pad = this._cover ? 60 : 28, cv = this.$(".house");
+    cv.style.left = -pad + "px"; cv.style.top = -pad + "px"; cv.style.width = pw + 2 * pad + "px"; cv.style.height = ph + 2 * pad + "px";
+    this._drawn = []; houseCanvas(cv, M, PS, pad, this._ROT, robotIn, this._drawn);
+    const ov = this.$(".ov"); ov.setAttribute("width", pw); ov.setAttribute("height", ph); ov.setAttribute("viewBox", `0 0 ${pw} ${ph}`);
+    this.$(".lbls").innerHTML = ""; // rebuilt with positions by _overlay
+    this._labelsKey = null;
+  }
+  _P(poly) { return "M" + poly.map(([x, y]) => this._SP(x, y).map((v) => v.toFixed(1)).join(",")).join("L") + "Z"; }
+  _overlay(ph, mp, docked) {
+    const M = this._M, PS = this._PS; if (!PS) return;
+    const cur = ["cleaning", "paused", "returning"].includes(ph.key) && this.ok("room") ? +this.attr("room", "room_id") : null;
+    const fx = this.$(".ov .fx"), sels = this.$(".ov .sels"), rob = this.$(".ov .robot");
+    // done rooms: a faint clean sheen
+    fx.innerHTML = `<defs><linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".42" stop-color="#fff" stop-opacity=".05"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset=".58" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient></defs>`
+      + M.rooms.filter((r) => mp.done.includes(r.id)).map((r) => `<path d="${this._P(r.poly)}" fill="url(#sheen)"/>`).join("")
+      + (this._trail.length > 1 ? (() => { const d = "M" + this._trail.map(([x, y]) => this._SP(x, y).map((v) => v.toFixed(1)).join(",")).join("L"); return `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="${300 * PS}" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#bfe0ff" stroke-opacity=".55" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>`; })() : "");
+    sels.innerHTML = (cur != null && M.rooms.some((r) => r.id === cur) ? `<path class="cur" d="${this._P(M.rooms.find((r) => r.id === cur).poly)}"/>` : "")
+      + this._sel.map((id) => M.rooms.find((r) => r.id === id)).filter(Boolean).map((r) => `<path class="sel" d="${this._P(r.poly)}"/>`).join("");
+    // robot out of the dock: blue dot with its heading
+    rob.innerHTML = "";
+    if (!docked && this.online && mp.pos) {
+      const [rx, ry] = this._SP(+mp.pos.x, +mp.pos.y), a = (+mp.pos.a || 0) * Math.PI / 180, [hx, hy] = this._SP(+mp.pos.x + Math.cos(a) * 400, +mp.pos.y + Math.sin(a) * 400);
+      const ang = Math.atan2(hy - ry, hx - rx), RC = Math.max(26, 700 * PS), Rr = Math.max(6.5, 175 * PS);
+      const arc = (r, t) => [rx + Math.cos(t) * r, ry + Math.sin(t) * r].map((v) => v.toFixed(1)).join(",");
+      rob.innerHTML = `<defs><radialGradient id="cone" cx="${rx}" cy="${ry}" r="${RC}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0A84FF" stop-opacity=".8"/><stop offset=".7" stop-color="#0A84FF" stop-opacity=".3"/><stop offset="1" stop-color="#0A84FF" stop-opacity="0"/></radialGradient></defs>
+        <path d="M${rx},${ry}L${arc(RC, ang - .45)}A${RC},${RC} 0 0 1 ${arc(RC, ang + .45)}Z" fill="url(#cone)"/>
+        <circle cx="${rx}" cy="${ry}" r="${Rr + 2}" fill="#fff" style="filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))"/><circle cx="${rx}" cy="${ry}" r="${Rr - .5}" fill="#0A84FF"/>
+        <path d="M${arc(Rr * .55, ang)}L${arc(Rr * .55, ang + 2.4)}L${arc(Rr * .55, ang - 2.4)}Z" fill="#fff"/>`;
+    }
+    this._drawZone();
+    // labels: every room; the room the callout names keeps its name in the callout
+    const named = !this._zone && this._sel.length === 1 ? this._sel[0] : null;
+    const lbls = this.$(".lbls");
+    const lkey = [PS, named, cur, mp.done.join("."), this._ROT].join();
+    if (lkey !== this._labelsKey) {
+      this._labelsKey = lkey; lbls.innerHTML = "";
+      M.rooms.forEach((r) => {
+        if (r.id === named) return;
+        const [sx, sy] = this._SP(r.lx, r.ly);
+        const t = document.createElement("div"); t.className = "rl" + (r.id === cur ? " cur" : mp.done.includes(r.id) ? " done" : ""); t.style.left = sx + "px"; t.style.top = sy + "px"; t.textContent = r.name; t.dataset.id = r.id;
+        lbls.appendChild(t);
+        // a room narrower than its name but tall enough: the name runs along it
+        const pts = r.poly.map(([x, y]) => this._SP(x, y)), bw = Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0])), bh = Math.max(...pts.map((p) => p[1])) - Math.min(...pts.map((p) => p[1]));
+        if (t.offsetWidth > bw - 6 && bh > t.offsetWidth + 6 && bh > bw) t.classList.add("v");
+      });
+      if (this._coLow()) { const pl = this.$(".plan").offsetLeft, ww = this.$(".planwrap").clientWidth; // a name at the plan's edge stays in the panel
+        for (const t of lbls.children) { const w2 = (t.classList.contains("v") ? t.offsetHeight : t.offsetWidth) / 2; t.style.left = Math.max(w2 - pl, Math.min(ww - pl - w2, parseFloat(t.style.left))) + "px"; if (this._cover && t.classList.contains("v")) { const h2 = t.offsetWidth / 2; t.style.top = Math.max(h2 + 2, Math.min(this.$(".plan").clientHeight - h2 - 2, parseFloat(t.style.top))) + "px"; } } }
+      this._unclash(lbls);
+    }
+    this._callout(named);
+  }
+  // labels that collide move apart vertically, inside the plan
+  _unclash(lbls) {
+    const L = [...lbls.children], ph = this.$(".plan").clientHeight;
+    for (let pass = 0; pass < 8; pass++) {
+      let moved = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const a = L[i], b = L[j];
+        const ax = parseFloat(a.style.left), ay = parseFloat(a.style.top), bx = parseFloat(b.style.left), by = parseFloat(b.style.top);
+        const wh = (e) => e.classList.contains("v") ? [e.offsetHeight, e.offsetWidth] : [e.offsetWidth, e.offsetHeight], [aw, ah] = wh(a), [bw, bh] = wh(b);
+        const ox = (aw + bw) / 2 + 4 - Math.abs(ax - bx), oy = (ah + bh) / 2 + 4 - Math.abs(ay - by);
+        if (ox > 0 && oy > 0) { const s = by >= ay ? 1 : -1, d = oy / 2 + .5; a.style.top = Math.max(12, Math.min(ph - 12, ay - s * d)) + "px"; b.style.top = Math.max(12, Math.min(ph - 12, by + s * d)) + "px"; moved = true; }
+      }
+      if (!moved) break;
+    }
+  }
+  _callout(named) {
+    const co = this.$(".callout"), st = this.$(".ov .stem"), anc = this.$(".ov .anchor"), M = this._M, on = this.online;
+    const rooms = this._sel.map((id) => M.rooms.find((r) => r.id === id)).filter(Boolean);
+    const show = !!this._zone || rooms.length > 0;
+    co.classList.toggle("on", show); st.style.display = anc.style.display = show ? "" : "none";
+    const low = this._coLow(); this.$(".pfoot").classList.toggle("under", show && low);
+    if (!show) return;
+    const go = co.querySelector(".go");
+    let ax, ay;
+    if (this._zone) {
+      const z = this._zone, w = Math.abs(z[2] - z[0]), h = Math.abs(z[3] - z[1]);
+      co.querySelector("b").textContent = "Zone"; co.querySelector("small").textContent = `${(w / 1000).toFixed(1)} × ${(h / 1000).toFixed(1)} m`;
+      go.textContent = "Clean zone"; go.disabled = !on || w <= 100 || h <= 100; // the add-on refuses a side of 100 mm or less
+      const a = this._SP(z[0], z[1]), b = this._SP(z[2], z[3]); ax = (a[0] + b[0]) / 2; ay = Math.min(a[1], b[1]);
+    } else {
+      const last = rooms[rooms.length - 1], suc = this.ok("suction") ? (SUCTION.find((s) => s[0] === this.sv("suction")) || [])[1] : null;
+      co.querySelector("b").textContent = rooms.length === 1 ? last.name : `${rooms.length} rooms`;
+      co.querySelector("small").textContent = rooms.length === 1 ? [MATN[last.mat], suc && suc + " suction"].filter(Boolean).join(" · ") : rooms.map((r) => r.name).join(" · ");
+      go.textContent = "Clean"; go.disabled = !on;
+      [ax, ay] = this._SP(last.lx, last.ly);
+    }
+    const pw = this.$(".plan").clientWidth, land = this.$(".screen").classList.contains("land");
+    anc.setAttribute("cx", ax); anc.setAttribute("cy", ay);
+    // landscape phone: the callout sits in the title row, between the title and the Do-not-disturb chip
+    let bl = 0, br = 0;
+    if (land) { const pl = this.$(".plan").getBoundingClientRect().left; bl = this.$(".ptitle").getBoundingClientRect().right + 10 - pl; br = this.$(".dnd").getBoundingClientRect().left - 10 - pl; }
+    co.style.maxWidth = land ? Math.max(0, br - bl) + "px" : "";
+    let cl = Math.min(pw + 6 - co.offsetWidth, Math.max(-6, ax - co.offsetWidth * .42)); const ct = low ? this.$(".planwrap").clientHeight - (this._cover ? co.offsetHeight - 26 : 4) - this.$(".plan").offsetTop : -co.offsetHeight - 14;
+    if (this._cover) { const pl = this.$(".plan").offsetLeft; cl = Math.max(4 - pl, Math.min(this.$(".planwrap").clientWidth - 4 - pl - co.offsetWidth, cl)); }
+    if (land) cl = Math.max(bl, Math.min(br - co.offsetWidth, cl));
+    co.style.left = Math.round(cl) + "px"; co.style.top = Math.round(ct) + "px";
+    st.setAttribute("x1", ax); st.setAttribute("y1", ay); st.setAttribute("x2", ax); st.setAttribute("y2", low ? ct + 1 : ct + co.offsetHeight - 1);
+  }
+  // map tools go in an empty corner of the plan box (outside every room); else at the right edge
+  _placeTools() {
+    const mt = this.$(".maptools"), plan = this.$(".plan"), wrap = this.$(".planwrap"), M = this._M; if (!M || !this._PS) return;
+    const w = mt.offsetWidth, h = mt.offsetHeight, pw = plan.clientWidth, ph = plan.clientHeight, pl = plan.offsetLeft, pt = plan.offsetTop;
+    const lb = [...this.$(".lbls").children].map((e) => { const v = e.classList.contains("v"), w2 = (v ? e.offsetHeight : e.offsetWidth) / 2 + 4, h2 = (v ? e.offsetWidth : e.offsetHeight) / 2 + 4, x = parseFloat(e.style.left), y = parseFloat(e.style.top); return [x - w2, y - h2, x + w2, y + h2]; });
+    const noLbl = (x0, y0) => !lb.some((r) => r[0] < x0 + w && x0 < r[2] && r[1] < y0 + h && y0 < r[3]);
+    const free = (x0, y0) => { if (!noLbl(x0, y0)) return false; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 6; j++) { const [x, y] = this._PW(x0 + w * i / 4, y0 + h * j / 6); if (M.rooms.some((r) => inPoly(x, y, r.poly))) return false; } return true; };
+    const cands = [[pw - w - 6, 6], [6, 6], [pw - w - 6, ph - h - 6], [6, ph - h - 6]];
+    // over the floor is fine as a second choice, over a room label never
+    const edge = this._cover && [wrap.clientWidth - w - 4 - pl, wrap.clientHeight + 26 - h - pt]; // folded Duo: one row in the bottom right corner, beside the footer
+    const c = edge || cands.find(([x, y]) => free(x, y)) || [...cands, [pw - w - 6, (ph - h) / 2], [6, (ph - h) / 2]].find(([x, y]) => noLbl(x, y));
+    let left, top;
+    if (c) { left = pl + c[0]; top = pt + c[1]; } else { left = wrap.clientWidth - w; top = pt; }
+    mt.style.left = Math.round(left) + "px"; mt.style.top = Math.round(top) + "px";
+    const vp = this.$(".volpop"), vb = this.$('[data-act="vol"]');
+    vp.style.top = Math.round(top + vb.offsetTop + vb.offsetHeight / 2 - 28) + "px";
+    vp.style.left = Math.round(left > wrap.clientWidth / 2 ? left - 270 : left + w + 10) + "px";
+    if (this._cover) { vp.style.left = wrap.clientWidth - 264 + "px"; vp.style.top = Math.round(top - 66) + "px"; } // above the row
+  }
+
+  // ---------- drive ----------
+  _drivePane(ph) {
+    const on = this.online && !["washing", "drying", "error"].includes(ph.key); // the add-on refuses remote steps then
+    this.$(".joy").classList.toggle("disabled", !on); this.$(".joy").setAttribute("aria-disabled", !on);
+    this.$('[data-act="dstop"]').disabled = !this.online;
+    this.$('[data-act="video"]').disabled = !this.online || !this.st("camera");
+    this.$$(".cbtn").forEach((b) => { b.disabled = !this.online; });
+    const inset = this.$(".inset canvas");
+    if (this.$(".pane.drive").offsetWidth && this._M && inset.offsetWidth) {
+      const mp = this._mapAttrs(), key = [inset.offsetWidth, inset.offsetHeight, mp.pos && [mp.pos.x, mp.pos.y, mp.pos.a].join()].join();
+      if (key !== this._insetKey) { this._insetKey = key; this._drawInset(inset, mp.pos); }
+    }
+  }
+  _drawInset(cv, pos) {
+    const M = this._M, b = cv.getBoundingClientRect(), D = window.devicePixelRatio || 1, W = b.width, H = b.height;
+    const s = Math.min((W - 20) / M.HH, (H - 20) / M.HW);
+    const off = document.createElement("canvas"); const pad = this._cover ? 40 : 6; houseCanvas(off, M, s, pad, true, false);
+    cv.width = Math.round(W * D); cv.height = Math.round(H * D); const c = cv.getContext("2d");
+    const ox = (W - M.HH * s) / 2 - pad, oy = (H - M.HW * s) / 2 - pad;
+    c.drawImage(off, ox * D, oy * D);
+    if (!pos) return;
+    const rx = ox + pad + (M.maxY - pos.y) * s, ry = oy + pad + (M.maxX - pos.x) * s; c.setTransform(D, 0, 0, D, 0, 0);
+    const a = Math.atan2(-Math.cos((pos.a || 0) * Math.PI / 180), -Math.sin((pos.a || 0) * Math.PI / 180)), RC = 46;
+    let g = c.createRadialGradient(rx, ry, 0, rx, ry, RC); g.addColorStop(0, "rgba(10,132,255,.85)"); g.addColorStop(.7, "rgba(10,132,255,.35)"); g.addColorStop(1, "rgba(10,132,255,0)");
+    c.fillStyle = g; c.beginPath(); c.moveTo(rx, ry); c.arc(rx, ry, RC, a - .45, a + .45); c.closePath(); c.fill();
+    c.beginPath(); c.arc(rx, ry, 7.5, 0, 7); c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 4; c.fill(); c.shadowBlur = 0;
+    c.beginPath(); c.arc(rx, ry, 5, 0, 7); c.fillStyle = "#0A84FF"; c.fill();
+  }
+  _bindJoy() {
+    const joy = this.$(".joy"), puck = this.$(".puck");
+    const vec = (ev) => { const r = joy.getBoundingClientRect(), R = r.width / 2; let dx = (ev.clientX - r.left - R) / R, dy = (ev.clientY - r.top - R) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } return [dx, dy]; };
+    joy.addEventListener("pointerdown", (ev) => {
+      if (joy.classList.contains("disabled") || this._joy) return;
+      joy.setPointerCapture(ev.pointerId); ev.preventDefault();
+      this._joy = { id: ev.pointerId, v: vec(ev), last: 0 }; this._joyTick();
+      this._joyT = setInterval(() => this._joyTick(), 250);
+    });
+    joy.addEventListener("pointermove", (ev) => { if (this._joy && this._joy.id === ev.pointerId) { this._joy.v = vec(ev); this._joyPuck(); } });
+    joy.addEventListener("pointerup", (ev) => { if (this._joy && this._joy.id === ev.pointerId) this._joyEnd(); });
+    joy.addEventListener("pointercancel", (ev) => { if (this._joy && this._joy.id === ev.pointerId) this._joyEnd(); });
+    joy.addEventListener("lostpointercapture", () => { if (this._joy) this._joyEnd(); });
+  }
+  _joyPuck() {
+    const v = this._joy ? this._joy.v : [0, 0], r = this.$(".joy").offsetWidth * .3;
+    this.$(".puck").style.transform = `translate(${v[0] * r}px,${v[1] * r}px)`;
+    this.$$(".chev path").forEach((p) => p.classList.toggle("lit", !!this._joy && ({ f: -v[1], b: v[1], l: -v[0], r: v[0] }[p.dataset.d] > .3)));
+  }
+  _joyTick() {
+    const j = this._joy; if (!j) return;
+    this._joyPuck();
+    const now = performance.now(); if (now - j.last < 245) return; // at most one step per 0.25 s
+    const k = this._speed === "slow" ? .5 : 1, [dx, dy] = j.v;
+    const velocity = Math.round(Math.max(-300, Math.min(300, -dy * 300 * k))), rotation = Math.round(Math.max(-180, Math.min(180, -dx * 180 * k)));
+    if (!velocity && !rotation) return;
+    j.last = now; this._moved = true;
+    if (this._hass && this.online) try { this._hass.callService("vacuum", "send_command", { command: "remote_control_move_step", params: { rotation, velocity } }, { entity_id: this._e.vac }); } catch (e) { /* the card never throws */ }
+  }
+  // one 0/0 step ends a drive: release, cancel, tab change, page hidden, disconnect, Stop
+  _joyEnd(force) {
+    clearInterval(this._joyT); this._joyT = null;
+    const was = this._joy; this._joy = null;
+    if (this._root) this._joyPuck();
+    if ((this._moved || force) && this._hass && this.online) {
+      this._moved = false;
+      try { this._hass.callService("vacuum", "send_command", { command: "remote_control_move_step", params: { rotation: 0, velocity: 0 } }, { entity_id: this._e.vac }); } catch (e) { /* never throws */ }
+    }
+    return was;
+  }
+  _startVideo() {
+    const box = this.$(".stream"); if (box.firstChild || !this._hass) return;
+    const so = this.st("camera"); if (!so) return;
+    let el;
+    if (customElements.get("ha-camera-stream")) { el = document.createElement("ha-camera-stream"); el.hass = this._hass; el.stateObj = so; el.muted = true; el.controls = false; }
+    else { el = document.createElement("img"); el.alt = "Live video"; el.src = so.attributes && so.attributes.entity_picture || ""; }
+    box.appendChild(el);
+    box.insertAdjacentHTML("beforeend", `<div class="lg live"><i></i>Live</div><button class="lg round camx" data-act="unvideo" aria-label="Stop live video">${svg("close")}</button>
+<button class="lg round cbtn s" data-act="sound" aria-label="Robot sound" aria-pressed="false">${svg("mute")}</button>
+<button class="lg round cbtn m" aria-label="Talk through the robot" aria-pressed="false">${svg("mic")}</button>
+<button class="lg round cbtn p" data-act="photo" aria-label="Take a photo">${svg("photo")}</button>
+<div class="lg camn" role="status"></div>`);
+    this.$(".poster").style.display = "none";
+    // tap to start, tap to send: on iPhone a hold was cancelled by the microphone prompt and by the mic's start-up
+    this.$(".cbtn.m").addEventListener("click", () => (this._talk ? this._talkUp(true) : this._talkDown()));
+  }
+  _stopVideo() {
+    if (!this._root) return;
+    const box = this.$(".stream"); if (!box.firstChild) return;
+    this._talkUp(false); clearTimeout(this._noteT); clearTimeout(this._soundT);
+    if (this._listening) { this._listening = false; this._rest("pipe_dreame_listen", { on: false }); } // the robot's microphone never stays on
+    box.innerHTML = ""; this.$(".poster").style.display = "";
+  }
+
+  // ---------- drive: robot sound, talk, photo (pipe-dreame /api/listen and /api/talk through two rest_commands) ----------
+  _note(text, ms = 3000) {
+    const n = this._root && this.$(".camn"); if (!n) return;
+    n.textContent = text; clearTimeout(this._noteT);
+    if (ms) this._noteT = setTimeout(() => { n.textContent = ""; }, ms);
+  }
+  // { ok, status, body } of a rest_command; never throws. status 0: Home Assistant refused or could not send it
+  async _rest(name, data) {
+    try {
+      const r = await this._hass.callService("rest_command", name, data, undefined, false, true), res = (r && r.response) || {};
+      let body = res.content; if (typeof body === "string") try { body = JSON.parse(body); } catch (e) { body = null; }
+      return { ok: res.status === 200, status: res.status || 0, body: body && typeof body === "object" ? body : {} };
+    } catch (e) { return { ok: false, status: 0, body: {}, missing: !!e && /not.?found/i.test(`${e.code} ${e.message}`) }; }
+  }
+  _why(r, fallback) { return r.missing ? "Not set up in Home Assistant" : r.status === 409 ? "Live video is not ready yet" : fallback; }
+  // the <video> inside ha-camera-stream: set in the tap itself, iOS refuses sound switched on later
+  _pic() { // ha-camera-stream can hold an empty player next to the playing one: take the one with a picture
+    const q = [this.$(".stream")], seen = [];
+    while (q.length) { const n = q.shift(); if (!n) continue; if (/^(VIDEO|IMG|CANVAS)$/.test(n.tagName)) seen.push(n); q.push(...(n.children || []), ...(n.shadowRoot ? n.shadowRoot.children : [])); }
+    const w = (e) => e.videoWidth || e.naturalWidth || e.width || 0;
+    return seen.sort((a, b) => w(b) - w(a))[0] || null;
+  }
+  _mute(m) {
+    try {
+      const el = this.$(".stream").firstChild, v = this._pic(); if (!el) return;
+      if ("muted" in el) el.muted = m;
+      if (v && v.tagName === "VIDEO") v.muted = m;
+    } catch (e) { /* the card never throws */ }
+  }
+  async _sound(on) {
+    const b = this.$(".cbtn.s"); if (!b || !this._hass) return;
+    this._listening = on; this._mute(!on); clearTimeout(this._soundT);
+    b.setAttribute("aria-pressed", on); b.innerHTML = svg(on ? "vol" : "mute");
+    const r = await this._rest("pipe_dreame_listen", { on });
+    if (!b.isConnected || this._listening !== on || !on) return; // the video closed, or a newer tap decides
+    if (r.ok && r.body.listening !== false) { this._soundT = setTimeout(() => this._sound(false), 590000); return; } // the add-on closes the microphone after 10 min
+    this._listening = false; this._mute(true); b.setAttribute("aria-pressed", false); b.innerHTML = svg("mute");
+    this._note(this._why(r, "No sound from the robot"));
+  }
+  _talkDown() {
+    const b = this.$(".cbtn.m"); if (!b || b.disabled || this._talk) return;
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)) { this._note(window.isSecureContext ? "Talk does not work in this browser" : "Talk needs the https address", 5000); return; }
+    const t = this._talk = { parts: [] };
+    b.setAttribute("aria-pressed", true); this._mute(true); // muted: the phone must not record the robot
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      const off = () => stream.getTracks().forEach((x) => x.stop());
+      if (this._talk !== t) { off(); return; } // released while the browser asked for the microphone
+      const rec = t.rec = new MediaRecorder(stream, { audioBitsPerSecond: 32000 }); // speech; 15 s stays far under the cap in _say
+      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) t.parts.push(ev.data); };
+      rec.onstop = () => { off(); if (t.send) this._say(new Blob(t.parts, { type: rec.mimeType || "audio/mp4" })); };
+      rec.start(500); this._note("Recording: tap again to send", 0); t.timer = setTimeout(() => this._talkUp(true), 15000); // the add-on plays 15 s at most
+    }).catch(() => { if (this._talk === t) { this._talkUp(false); this._note("The microphone is not allowed", 5000); } });
+  }
+  _talkUp(send) {
+    const t = this._talk; if (!t) return;
+    this._talk = null; clearTimeout(t.timer); t.send = send;
+    const b = this._root && this.$(".cbtn.m"); if (b) b.setAttribute("aria-pressed", false);
+    this._mute(!this._listening);
+    try { if (t.rec && t.rec.state !== "inactive") t.rec.stop(); } catch (e) { /* never throws */ }
+    if (!t.rec || !send) this._note(send ? "Tap to talk" : "");
+  }
+  async _say(blob) {
+    if (blob.size < 200) { this._note("Nothing was recorded"); return; }
+    if (blob.size > 180000) { this._note("Too long to send"); return; } // as base64 it must fit Home Assistant's 256 KiB template limit
+    this._note("Sending", 0);
+    let audio = "";
+    try { audio = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = no; f.readAsDataURL(blob); }); } catch (e) { /* audio stays empty */ }
+    const r = audio ? await this._rest("pipe_dreame_talk", { audio, mime: blob.type }) : { ok: false, status: -1, body: {} };
+    this._note(r.ok ? "Played on the robot" : this._why(r, "The robot did not play it"), 4000);
+  }
+  // a frame of the playing video, as the vendor app does. Everything up to share() runs inside the tap: iOS opens
+  // the share sheet (Save Image) only from the tap itself. Never camera.snapshot: it opens a second pull, and
+  // the robot answers one at a time.
+  _photo() {
+    try {
+      const v = this._pic(), w = v && (v.videoWidth || v.naturalWidth || v.width), h = v && (v.videoHeight || v.naturalHeight || v.height);
+      if (!w || !h) { this._note("No picture yet"); return; }
+      const draw = (cw, ch) => { const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; const g = cv.getContext("2d"); g.drawImage(v, 0, 0, cw, ch); return [cv, g]; };
+      const px = draw(32, 18)[1].getImageData(0, 0, 32, 18).data; // iOS Safari can hand a black frame from its own HLS player
+      let dark = true; for (let i = 0; i < px.length && dark; i += 4) dark = px[i] < 16 && px[i + 1] < 16 && px[i + 2] < 16;
+      if (dark) { this._note("The picture came out black: not saved", 5000); return; }
+      const url = draw(w, h)[0].toDataURL("image/jpeg", 0.92), bin = atob(url.split(",")[1]), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const d = new Date(), p = (n) => String(n).padStart(2, "0");
+      const name = `dreame-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`;
+      const file = new File([bytes], name, { type: "image/jpeg" });
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) { // phones and tablets; a desktop downloads
+        navigator.share({ files: [file] }).then(() => this._note("Photo saved"), (e) => this._note(e && e.name === "AbortError" ? "" : "Photo not saved"));
+        return;
+      }
+      const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+      this._note("Photo saved to your downloads");
+    } catch (e) { this._note("Photo not saved"); }
+  }
+
+  // ---------- care + shortcuts ----------
+  _carePane() {
+    const rings = CARE.map(([k, n, act]) => ({ k, n, act, v: this.num(k), h: this.num(k + "_h") }));
+    const rk = JSON.stringify(rings);
+    if (rk !== this._ringsKey) {
+      this._ringsKey = rk;
+      this.$(".rings").innerHTML = rings.map(({ n, v, h }) => {
+        const c = v == null ? "var(--label3)" : v >= 70 ? "var(--green)" : v >= 40 ? "#C7D63A" : "var(--amber)";
+        return `<div><div class="ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="bgc" cx="30" cy="30" r="25"/><circle cx="30" cy="30" r="25" stroke="${c}" stroke-dasharray="${((v || 0) / 100 * 157.08).toFixed(1)} 200"/></svg><b class="t">${v == null ? "–" : Math.round(v) + "<u>%</u>"}</b></div><div class="rname t">${n}</div><div class="rhrs t">${h == null ? "&nbsp;" : Math.round(h) + " h"}</div></div>`;
+      }).join("");
+      const low = rings.filter((r) => r.v != null).sort((a, b) => a.v - b.v).slice(0, 2);
+      const items = (this.attr("maint", "items") || []).map((i) => typeof i === "string" ? i : i && (i.name || i.item)).filter(Boolean);
+      this.$(".nlist").innerHTML = items.map((i) => `<div class="lg panel nrow"><i class="dot" style="background:var(--amber);color:var(--amber)"></i><div class="t"><b>${esc(nice(String(i).replace(/_/g, " ")))}</b><small>Reported by the robot</small></div></div>`).join("")
+        + low.map((r) => { const c = r.v >= 70 ? "var(--green)" : r.v >= 40 ? "#C7D63A" : "var(--amber)"; return `<div class="lg panel nrow"><i class="dot" style="background:${c};color:${c}"></i><div class="t"><b>${r.act}</b><small>${r.n} at ${Math.round(r.v)} %${r.h != null ? ` · about ${Math.round(r.h)} h of use left` : ""}</small></div></div>`; }).join("");
+    }
+    const tiles = [["clean_water_tank_status", "Clean water"], ["dirty_water_tank_status", "Dirty water"], ["dust_bag_status", "Dust bag"], ["detergent_status", "Detergent"], ["mop_pad", "Mop pads"]]
+      .map(([k, n]) => { const [w, look] = this._look(k); return `<div class="lg panel stile ${look === "ok" ? "" : look === "off" ? "off" : "warn"}"><b class="t"><i></i>${esc(w)}</b><span class="t">${n}</span></div>`; }).join("");
+    if (tiles !== this._tilesKey) { this._tilesKey = tiles; this.$(".stiles").innerHTML = tiles; }
+    this.$(".lastc").innerHTML = this._lastClean();
+  }
+  _shortcuts() {
+    const list = this.attr("shortcuts", "shortcuts"), sch = this.attr("schedules", "schedules");
+    const on = this.online;
+    const html = Array.isArray(list) && list.length ? list.map((s) => `<div class="lg panel scrow"><div class="sct t"><b>${esc(s.name || `Shortcut ${s.id}`)}</b><small>${s.running ? "Running now" : "Saved on the robot"}</small></div><button class="lg round play${this._pend["run:" + s.id] ? " sending" : ""}" data-act="run" data-id="${+s.id}" aria-label="Run ${esc(s.name || "shortcut")}"${on ? "" : " disabled"}>${svg("play", 20, "width:18px;height:18px")}</button></div>`).join("")
+      : `<div class="lg panel empty"><b class="t">No shortcuts yet</b><span class="t">Shortcuts are created on the add-on's map page. They show up here to run with one tap.</span></div>`;
+    const n = Array.isArray(sch) ? sch.length : 0;
+    const shtml = `${svg("clock")}<span>Schedule: <b>${n ? `${n} set` : "none set"}</b></span>`;
+    const key = html + shtml;
+    if (key !== this._shortsKey) { this._shortsKey = key; this.$$(".shlist").forEach((e) => { e.innerHTML = html; }); this.$$(".sched").forEach((e) => { e.innerHTML = shtml; }); }
+  }
+}
+
+if (!customElements.get("pipe-dreame-card")) {
+  customElements.define("pipe-dreame-card", PipeDreameCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: "pipe-dreame-card", name: "Pipe Dreame card", description: "Dreame robot vacuum: the station, the plan, drive and care, from the pipe-dreame add-on.", preview: false });
+  console.info(`%c PIPE-DREAME-CARD %c ${VERSION} `, "color:#fff;background:#0A84FF;font-weight:700", "color:#0A84FF;background:#fff");
+}

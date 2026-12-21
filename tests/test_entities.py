@@ -9,8 +9,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from mova_local import entities as e
-from mova_local.tables import ErrorCode, State
+from pipe_dreame import entities as e
+from pipe_dreame.tables import ErrorCode, State
 
 
 def cache(values):

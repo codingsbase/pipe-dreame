@@ -1,4 +1,4 @@
-# mova-local: own Home Assistant entities (spec, replaces the Tasshack integration)
+# pipe-dreame: own Home Assistant entities (spec, replaces the Tasshack integration)
 
 Goal: the add-on publishes, over MQTT discovery, the entities a user actually uses, with the entity ids the Tasshack `dreame_vacuum` integration gives them today. The integration and its local `private_ca` patch (HA-INTEGRATION §9, lost on every integration update) can then be removed, and dashboards and automations keep working.
 
@@ -6,7 +6,7 @@ Status: design only. Nothing in this file is built yet.
 
 ## 0. How to read this spec
 
-Conventions and placeholders: `PROTOCOL.md` §0 and `EXTRAS.md` (`<DID>`, `<P>` = entity id prefix, the slug of `device_name`, EXTRAS §4.1). `<base>` = `mova_local/<DID>` (RULES §3).
+Conventions and placeholders: `PROTOCOL.md` §0 and `EXTRAS.md` (`<DID>`, `<P>` = entity id prefix, the slug of `device_name`, EXTRAS §4.1). `<base>` = `pipe_dreame/<DID>` (RULES §3).
 
 Evidence tags in this file:
 - `[observed]`: seen in the state dump of a running setup (all entities of one robot, fw 4.3.9, taken while docked), in its dashboard page and HA packages, or in this repo's code.
@@ -97,7 +97,7 @@ About 210 other entities (settings switches and numbers, do-not-disturb, per-roo
 ## 3. Rules for every entity
 
 - **E1.** Set: `discovery_set: all` = everything `extras` publishes today (antiscalant, EXTRAS §4) plus the entities of §5. Switching between `extras` and `all` never removes an `extras` entity.
-- **E2.** Ids: `default_entity_id` = `<component>.<P>_<suffix>` (vacuum: `vacuum.<P>`), unique id `mova_local_<DID>_<suffix>`, as EXTRAS §4.1.
+- **E2.** Ids: `default_entity_id` = `<component>.<P>_<suffix>` (vacuum: `vacuum.<P>`), unique id `pipe_dreame_<DID>_<suffix>`, as EXTRAS §4.1.
 - **E3.** Names: the entity `name` is today's `friendly_name` minus the device name, for example `Battery Level`, `Self-Wash Base Status` [observed]. The packages print it.
 - **E4.** State strings: the lower-case keys the integration exposes today (§5.2). They come from the integration's name tables, which are not always the enum member name (`AUTO_CLEANING` → `cleaning`) [Tasshack: dreame/const.py]. Extract those tables into `tables.py` the same way as before and list the new source files in `THIRD_PARTY_NOTICES.md`.
 - **E5.** Attribute `value`: enum sensors carry the raw robot integer as `value` [observed], published on a `json_attributes_topic`.
@@ -108,7 +108,7 @@ About 210 other entities (settings switches and numbers, do-not-disturb, per-roo
 - **E9.** Retained: configs, states, attributes, availability and the map image are retained. Commands are never retained, and a retained message on any command topic is ignored (§7).
 - **E10.** Logs: never a robot payload value (EXTRAS §2.5). Room names and map tails count as payload.
 - **E11.** Stale configs: the add-on keeps the list of config topics it has published under `/data`. At the start of each HA session, every stored topic that is not in the current set gets an empty retained payload first. This covers a smaller `discovery_set` (rollback), the end of shadow mode (E12) and a DID change (RULES §3.1, today's `_clear_old`).
-- **E12.** Shadow mode: option `discovery_shadow` (bool, default false). When true, the entities of §5 are published as different entities, with the marker in the prefix: unique id `mova_local_<DID>_shadow_<suffix>`, entity id `<component>.<P>_shadow_<suffix>` (`sensor.<P>_shadow_state`, `camera.<P>_shadow_map`; the vacuum is `vacuum.<P>_shadow`). A copy of the page then needs two edits to run against them: its prefix constant and its vacuum id. The `extras` entities are not shadowed. They run beside the integration without touching its ids. This is how every slice is live-tested before cut-over, and it is the only place HA-side behaviour can be checked (§12 Q1).
+- **E12.** Shadow mode: option `discovery_shadow` (bool, default false). When true, the entities of §5 are published as different entities, with the marker in the prefix: unique id `pipe_dreame_<DID>_shadow_<suffix>`, entity id `<component>.<P>_shadow_<suffix>` (`sensor.<P>_shadow_state`, `camera.<P>_shadow_map`; the vacuum is `vacuum.<P>_shadow`). A copy of the page then needs two edits to run against them: its prefix constant and its vacuum id. The `extras` entities are not shadowed. They run beside the integration without touching its ids. This is how every slice is live-tested before cut-over, and it is the only place HA-side behaviour can be checked (§12 Q1).
 - **E13.** Id interlock: before the first publish of the real (non-shadow) `all` set, look `sensor.<P>_state` up in HA's entity registry (WebSocket `config/entity_registry/get` at `ws://supervisor/core/websocket`, Supervisor token, EXTRAS §2.6). Not in the registry: free. Platform `mqtt` with this add-on's unique id: ours, published (also when the stored topic list was lost). Anything else holds the ids: publish nothing of `all` and log one error. Otherwise HA would create every entity with a `_2` suffix (RULES §3.1) [inferred]. The check fails closed: an HA error, a timeout or a missing token also publishes nothing of `all`. While blocked or after a failed check it is asked again every 300 s in the same session (safety audit of 9bffad6).
 - **E14.** Not copied: icons that change with state, entity categories, translations.
 

@@ -10,10 +10,10 @@ import types
 
 import pytest
 
-from mova_local import commands, entities
-from mova_local.commands import Commands
-from mova_local.guard import INTERNAL, Guard
-from mova_local.store import Store
+from pipe_dreame import commands, entities
+from pipe_dreame.commands import Commands
+from pipe_dreame.guard import INTERNAL, Guard
+from pipe_dreame.store import Store
 
 
 class FakeRobot:

@@ -1,6 +1,18 @@
 # Changelog
 
-Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history.
+Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
+
+## 0.4.0 (Pipe Dreame)
+
+Pipe Dreame is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha) at 0.3.20, rebuilt with Dreame robot vacuums as the default target. The protocol code is upstream's; MOVA robots remain supported through the `mova` vendor option.
+
+- **Dreame defaults:** `vendor: dreame`, `broker_port: 19973`, `device_model: dreame.vacuum.r2449a`, `device_name: Dreame X40 Ultra`. The add-on `config.yaml`, `pipe_dreame/config.py` and the pre-flight check defaults agree.
+- **New name everywhere:** the add-on is "Pipe Dreame" (slug `pipe_dreame`), the Python package is `pipe_dreame`, the MQTT base topic and unique id prefix are `pipe_dreame` (unique ids `pipe_dreame_<DID>_<suffix>`), the standalone-Docker flag is `PIPE_DREAME_STANDALONE`, and the hub client token and gateway fallback are `pipe-dreame`. An existing `mova_local` install's retained discovery topics are not touched.
+- **Paths:** default `photo_export_dir` is `/media/dreame/photos`; voice packs are read from `/share/dreame-voices`; the add-on's TLS files are expected under `/ssl/pipe_dreame/` in the docs.
+- **Docker:** `docker/options.example.json` is now the Dreame example; the MOVA example moved to `docker/options.mova.example.json`. `docker/compose.yaml` uses the service, image and container name `pipe-dreame`.
+- **Dashboard card:** `card/mova-glass-card.js` is now `card/pipe-dreame-card.js` (element `pipe-dreame-card`, class `PipeDreameCard`), with `dreame_x40_ultra` / `camera.dreame_x40_ultra_realtime` as stub defaults. The Home Assistant package is `docs/ha/pipe_dreame_drive_audio.yaml` with `rest_command.pipe_dreame_listen` and `rest_command.pipe_dreame_talk`. The station picture is still MOVA's product picture (not MIT) and can be replaced by your own `station.png`.
+- **Documentation:** README, add-on README, `docs/DOCKER.md`, `docs/RULES.md`, `docs/PROTOCOL.md`, `docs/PHOTOS.md`, `docs/MULTI-ROBOT.md` and `docs/TESTED.md` now describe Dreame as the default and MOVA as the option. Upstream issue and pull-request links are kept for the Dreame model reports. The upstream screenshots under `docs/media/` (MOVA V50 Ultra dashboard clips) were removed from the README and the repository; they remain in the upstream repository.
+- **Version:** 0.4.0 (first Pipe Dreame release; upstream's last version was 0.3.20).
 
 ## 0.3.20
 
@@ -52,7 +64,7 @@ New option `hub_gateway`: the hub answers the robot's Tencent gateway calls itse
 
 ## 0.3.13
 
-Plain Docker without the Supervisor ([docs/DOCKER.md](docs/DOCKER.md)): a `Dockerfile` at the repository root, `docker/compose.yaml` and example options for MOVA and Dreame. Without the Supervisor's token, the page no longer trusts `172.30.32.x`: on a plain Docker host those addresses can belong to any container. The Docker image sets `MOVA_LOCAL_STANDALONE=1`, which opens the setup page to loopback, and then only for requests that name a loopback host and come from the page itself (no DNS rebinding, no cross-site requests). A missing token alone never opens it. New option `entity_id_check` (default on) to publish entities where Home Assistant can't be asked first. When a Dreame robot does not connect, the robot check now names port 19973 if `broker_port` is set to something else. Thanks to the users who ran Dreame robots on mova-local and wrote down what they needed.
+Plain Docker without the Supervisor ([docs/DOCKER.md](docs/DOCKER.md)): a `Dockerfile` at the repository root, `docker/compose.yaml` and example options for MOVA and Dreame. Without the Supervisor's token, the page no longer trusts `172.30.32.x`: on a plain Docker host those addresses can belong to any container. The Docker image sets `PIPE_DREAME_STANDALONE=1`, which opens the setup page to loopback, and then only for requests that name a loopback host and come from the page itself (no DNS rebinding, no cross-site requests). A missing token alone never opens it. New option `entity_id_check` (default on) to publish entities where Home Assistant can't be asked first. When a Dreame robot does not connect, the robot check now names port 19973 if `broker_port` is set to something else. Thanks to the users who ran Dreame robots on pipe-dreame and wrote down what they needed.
 
 Without the Supervisor, two new options give the add-on Home Assistant's API: `ha_url` (a loopback address such as `http://127.0.0.1:8123`) and `ha_token` (a long-lived access token). With them the entity id check, the time zone sync, say and the assistant work in plain Docker too ([#11](https://github.com/JustAnotherPU/mova-local-ha/issues/11)). The add-on ignores both under the Supervisor.
 
@@ -82,11 +94,11 @@ Talk and listen in live video (0.3.10, 0.3.11) were run on the robot. Recordings
 
 ## 0.3.11
 
-Talk during live video now goes over the video's own connection to the robot. On the robot, 0.3.10's talk was not played while the video ran: the hub opened a second connection for it, and the robot seems to answer only one at a time. The hub's video client now carries the talk as well (`python -m mova_local.hub.xnet live`), as the vendor's client does. Say and the assistant are unchanged. Not run on a robot yet.
+Talk during live video now goes over the video's own connection to the robot. On the robot, 0.3.10's talk was not played while the video ran: the hub opened a second connection for it, and the robot seems to answer only one at a time. The hub's video client now carries the talk as well (`python -m pipe_dreame.hub.xnet live`), as the vendor's client does. Say and the assistant are unchanged. Not run on a robot yet.
 
 ## 0.3.10
 
-Talk and listen while live video is open ([docs/EXTRAS.md §6.8](docs/EXTRAS.md)): `POST /api/listen` sends the robot's microphone into the live stream, and `POST /api/talk` plays one browser recording (15 s at most) on the robot's speaker. Both work only inside the session the open video already holds, and never start the camera. A Home Assistant package with the two `rest_command`s is in [docs/ha/mova_drive_audio.yaml](docs/ha/mova_drive_audio.yaml). Not run on a robot yet.
+Talk and listen while live video is open ([docs/EXTRAS.md §6.8](docs/EXTRAS.md)): `POST /api/listen` sends the robot's microphone into the live stream, and `POST /api/talk` plays one browser recording (15 s at most) on the robot's speaker. Both work only inside the session the open video already holds, and never start the camera. A Home Assistant package with the two `rest_command`s is in [docs/ha/pipe_dreame_drive_audio.yaml](docs/ha/pipe_dreame_drive_audio.yaml). Not run on a robot yet.
 
 ## 0.3.9
 

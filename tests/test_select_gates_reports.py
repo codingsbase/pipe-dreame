@@ -1,5 +1,5 @@
 """Select gates against the device reports in issues #3 and #10."""
-from mova_local import entities as e
+from pipe_dreame import entities as e
 
 DOCKED = {(4, 50): '[{"k":"SmartHost","v":0},{"k":"CleanRoute","v":1}]', (4, 23): 0, (4, 7): 0}
 

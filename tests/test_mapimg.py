@@ -10,9 +10,9 @@ from collections import Counter
 
 import pytest
 
-from mova_local import mapimg
-from mova_local.forward import _SAVED_TO_FRAME
-from mova_local.frames import Frame
+from pipe_dreame import mapimg
+from pipe_dreame.forward import _SAVED_TO_FRAME
+from pipe_dreame.frames import Frame
 
 W, H, GRID, LEFT, TOP = 9, 6, 50, -1000, -500
 A_ID, B_ID = 4, 9  # room ids; ascending order decides colours

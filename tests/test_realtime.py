@@ -9,8 +9,8 @@ from conftest import http_request
 from test_camera import PIN, op, robot_side, until
 from test_cloud_api import app_ctx, cfg, ctrl, reply, run
 
-from mova_local import camera, httpd
-from mova_local.__main__ import start
+from pipe_dreame import camera, httpd
+from pipe_dreame.__main__ import start
 
 FLV = b"FLV\x01\x05" + b"\x00" * 4000
 

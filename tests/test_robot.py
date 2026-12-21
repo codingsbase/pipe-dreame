@@ -5,13 +5,13 @@ import logging
 import pytest
 from conftest import DID, MODEL, UID, Client, running
 
-from mova_local import entities
-from mova_local.broker import Broker, RobotOffline
-from mova_local.config import Config
-from mova_local.guard import DEBUG, INTERNAL, RELAY, Denied, Guard
-from mova_local.robot import Robot
-from mova_local.store import LEDGER, Store
-from mova_local.tables import PROPERTIES
+from pipe_dreame import entities
+from pipe_dreame.broker import Broker, RobotOffline
+from pipe_dreame.config import Config
+from pipe_dreame.guard import DEBUG, INTERNAL, RELAY, Denied, Guard
+from pipe_dreame.robot import Robot
+from pipe_dreame.store import LEDGER, Store
+from pipe_dreame.tables import PROPERTIES
 
 ROBOT = f"device_{DID}"
 CTRL, RESULT = f"/ctrl/{DID}/", f"/result/{DID}/"
@@ -130,7 +130,7 @@ def test_robot_logs_hide_ids(tls_files, tmp_path, caplog):
     async def body(b, robot, c):
         await c.publish(PAIR, dumps({"id": 1, "data": {"method": "dev_start", "params": {"uid": UID, "did": DID}}}))
         await c.recv()
-    with caplog.at_level(logging.DEBUG, logger="mova_local"):
+    with caplog.at_level(logging.DEBUG, logger="pipe_dreame"):
         with_robot(tls_files, tmp_path, body)
     assert "robot dev_start" in caplog.text
     assert UID not in caplog.text and DID not in caplog.text
@@ -190,7 +190,7 @@ def test_call_timeout_and_late_reply(tls_files, tmp_path):
 
 
 def test_call_error_reply(tls_files, tmp_path):
-    from mova_local.robot import RobotError
+    from pipe_dreame.robot import RobotError
 
     async def body(b, robot, c):
         task = asyncio.create_task(robot.call("wifi.info", {}, timeout=2))
@@ -268,7 +268,7 @@ def test_properties_changed_updates_cache(tls_files, tmp_path):
 
 
 def test_core_poll_after_connect_and_dev_start(tls_files, tmp_path):
-    from mova_local.robot import CORE, EXTRA
+    from pipe_dreame.robot import CORE, EXTRA
 
     async def go():
         b = Broker(DID)
@@ -306,7 +306,7 @@ def test_voice_language_pairs_on_extras_connect_and_all_safety_poll(
     them in the timed safety poll instead of being deduped away by entity_pairs()."""
     import dataclasses
     from types import SimpleNamespace
-    from mova_local import robot as r
+    from pipe_dreame import robot as r
 
     monkeypatch.setattr(r, "SAFETY_IDLE", 0.2)
     monkeypatch.setattr(r, "SAFETY_BUSY", 0.2)
@@ -342,7 +342,7 @@ def test_voice_language_pairs_on_extras_connect_and_all_safety_poll(
 
 async def answer_entity(c, values=None):
     """Answer the ENTITY read: blocks of 12, in order, nothing else in between."""
-    from mova_local.robot import ENTITY
+    from pipe_dreame.robot import ENTITY
     seen = []
     while len(seen) < len(ENTITY):
         cmd = await ctrl(c)
@@ -353,7 +353,7 @@ async def answer_entity(c, values=None):
 
 
 def test_entity_block_lists_what_the_entities_read():
-    from mova_local.robot import CORE, ENTITY, EXTRA
+    from pipe_dreame.robot import CORE, ENTITY, EXTRA
     assert len(ENTITY) == len(set(ENTITY)) and not set(ENTITY) & (set(CORE) | set(EXTRA))
     assert {(4, 1), (4, 6), (4, 17), (4, 18), (4, 26), (4, 40), (4, 41), (4, 45), (4, 50), (4, 52), (4, 53), (4, 58),
             (4, 64), (15, 3), (15, 5), (27, 1), (27, 2), (27, 3), (27, 4), (27, 5), (27, 15), (28, 1), (28, 46),
@@ -362,7 +362,7 @@ def test_entity_block_lists_what_the_entities_read():
 
 
 def test_safety_poll_one_at_a_time(tls_files, tmp_path, monkeypatch):
-    from mova_local import robot as r
+    from pipe_dreame import robot as r
 
     async def go():
         b = Broker(DID)
@@ -424,7 +424,7 @@ def test_failed_poll_retries_after_poll_retry_not_the_safety_tick(tls_files, tmp
     """A read that fails right after a reconnect (the robot answers dev_start at once but get_properties a little
     later) is tried again after POLL_RETRY, not SAFETY_IDLE. Otherwise the cache stays stale and `polled` False
     for the whole idle interval (observed fw 4.3.9: ~5 min after the daily reconnect)."""
-    from mova_local import robot as r
+    from pipe_dreame import robot as r
 
     async def go():
         b = Broker(DID)
@@ -461,7 +461,7 @@ def test_failed_poll_retries_after_poll_retry_not_the_safety_tick(tls_files, tmp
 def test_a_failed_poll_that_keeps_failing_backs_off_to_the_safety_tick(tls_files, tmp_path, monkeypatch):
     """A read that keeps failing (an error the robot repeats, a guard denial) is tried again after POLL_RETRY, then
     after twice that, up to the safety tick, not every POLL_RETRY forever."""
-    from mova_local import robot as r
+    from pipe_dreame import robot as r
 
     async def go():
         b = Broker(DID)
@@ -486,14 +486,14 @@ def test_a_failed_poll_that_keeps_failing_backs_off_to_the_safety_tick(tls_files
 
 def test_each_new_robot_message_type_is_logged_once(caplog):
     import logging
-    from mova_local.robot import Robot
+    from pipe_dreame.robot import Robot
     r = Robot.__new__(Robot)
     r._seen_kinds = set()
     r.broker = type("B", (), {"did": "1000000001"})()
     r.last_seen = None
     r._clock = lambda: 0
     r._other = lambda *a: None
-    with caplog.at_level(logging.INFO, logger="mova_local.robot"):
+    with caplog.at_level(logging.INFO, logger="pipe_dreame.robot"):
         for _ in range(3):
             r._on_publish("/status/1000000001/x/m/eu/", b'{"id":1,"data":{"method":"event_occured","params":{}}}')
     lines = [m for m in caplog.messages if "first robot publish" in m]

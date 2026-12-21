@@ -17,12 +17,12 @@ import pytest
 from conftest import http_request
 from test_cloud_api import app_ctx, ctrl, reply, run
 
-from mova_local import guard as g
-from mova_local import httpd, onboard, web
-from mova_local.config import Config
-from mova_local.guard import INTERNAL, Denied, Guard
-from mova_local.provider import Context
-from mova_local.store import Store
+from pipe_dreame import guard as g
+from pipe_dreame import httpd, onboard, web
+from pipe_dreame.config import Config
+from pipe_dreame.guard import INTERNAL, Denied, Guard
+from pipe_dreame.provider import Context
+from pipe_dreame.store import Store
 
 INGRESS = "172.30.32.2"
 PIN = "48151623"  # placeholder

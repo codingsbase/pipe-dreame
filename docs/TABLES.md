@@ -2,9 +2,9 @@
 
 Source: Tasshack dreame_vacuum v2.0.3, custom_components/dreame_vacuum/dreame/types.py  
 (https://github.com/Tasshack/dreame-vacuum), MIT licence, Copyright (c) 2022 Tasshack. See THIRD_PARTY_NOTICES.md.  
-Extracted mechanically; the MOVA V50 (mova.vacuum.r2582a) may not implement every entry.  
+Extracted mechanically; a robot may not implement every entry.  
 
-Contents: 371 properties, 45 actions, 75 enums. Code form: `mova_local/tables.py`.
+Contents: 371 properties, 45 actions, 75 enums. Code form: `pipe_dreame/tables.py`.
 
 Enums left out on purpose: upstream's internal indices of `DreameVacuumProperty` and `DreameVacuumAction` (only their siid/piid/aiid are kept), `DeviceCapability` and `MapRendererLayer` (integration internals, not robot values).
 

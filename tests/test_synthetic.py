@@ -7,7 +7,7 @@ from test_cloud_api import ROBOT_STATUS, SEND, api, app_ctx, command, ctrl, repl
 from test_forward import integration, push, write_saved, saved_list
 from test_frames import raw_frame, to_text
 
-from mova_local import frames
+from pipe_dreame import frames
 
 PROPS = "/dreame-user-iot/iotstatus/props"
 SAVED_PIXELS = bytes([0, 1, 6, 7, 60, 63, 0x47, 0])  # 4 x 2; 0x47: upper bits set, room 7

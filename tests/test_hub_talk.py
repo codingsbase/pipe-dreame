@@ -14,10 +14,10 @@ from types import SimpleNamespace
 import flv_tags
 import pytest
 
-from mova_local import httpd
-from mova_local.hub import HubConfig, stun
-from mova_local.hub import talk as talkmod
-from mova_local.hub.flv import Flv
+from pipe_dreame import httpd
+from pipe_dreame.hub import HubConfig, stun
+from pipe_dreame.hub import talk as talkmod
+from pipe_dreame.hub.flv import Flv
 
 PK, DN = "PK0placeholder", "DN0placeholder"
 INFO = "XP2P" + base64.b64encode(b"placeholder-session").decode() + "%2.4.72"
@@ -37,7 +37,7 @@ def fake_flv(n_audio=3):
 
 
 def fake_talker(tmp_path, monkeypatch, body):
-    """Stands in for `python -m mova_local.hub.xnet talk` (same argv): logs argv, the source's bytes and its
+    """Stands in for `python -m pipe_dreame.hub.xnet talk` (same argv): logs argv, the source's bytes and its
     mode, then runs body."""
     script = tmp_path / "talker"
     log = tmp_path / "talk.log"
@@ -289,10 +289,10 @@ def test_talk_live_client_drop_frees_the_speaker_and_ends_the_talker(tmp_path, m
 
 
 def test_talk_with_our_own_client(tmp_path, monkeypatch):
-    """The hub runs python -m mova_local.hub.xnet talk against a fake device behind its own agent."""
+    """The hub runs python -m pipe_dreame.hub.xnet talk against a fake device behind its own agent."""
     sys.path.insert(0, str(Path(__file__).parent))
     from xnet_device import Device
-    from mova_local.hub.xnet.__main__ import tags
+    from pipe_dreame.hub.xnet.__main__ import tags
     monkeypatch.setattr(stun, "LAN", stun.LAN + (ipaddress.ip_network("127.0.0.0/8"),))
     flv = fake_flv(5)
 
@@ -314,9 +314,9 @@ def test_talk_with_our_own_client(tmp_path, monkeypatch):
 # --- talk while /live.flv streams: through the puller's own connection ---
 
 def fake_live_puller(tmp_path, monkeypatch, answer):
-    """Stands in for `python -m mova_local.hub.xnet live`: FLV bytes on stdout, then one stderr line per talk job
+    """Stands in for `python -m pipe_dreame.hub.xnet live`: FLV bytes on stdout, then one stderr line per talk job
     read from stdin (answer: Python source for what to do with each job)."""
-    from mova_local.hub import flv as flvmod
+    from pipe_dreame.hub import flv as flvmod
     script, log = tmp_path / "live-puller", tmp_path / "live.log"
     script.write_text(
         f"#!{sys.executable}\nimport json, os, signal, sys, time\n"

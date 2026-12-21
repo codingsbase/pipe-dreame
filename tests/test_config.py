@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from mova_local.config import ConfigError, load
+from pipe_dreame.config import ConfigError, load
 
 REQUIRED = {"advertise_host": "203.0.113.10", "tls_cert_file": "/ssl/placeholder/chain.pem",
             "tls_key_file": "/ssl/placeholder/key.pem"}  # PHASE2 D1: optional now, kept as the usual set
@@ -22,10 +22,10 @@ def write(tmp_path, options):
 def test_defaults_with_only_required(tmp_path):
     cfg = load(write(tmp_path, REQUIRED))
     assert cfg.advertise_host == "203.0.113.10"
-    assert cfg.device_model == "mova.vacuum.r2582a"
+    assert cfg.device_model == "dreame.vacuum.r2449a"
     assert cfg.region == "eu"
-    assert cfg.vendor == "mova" and cfg.manufacturer == "MOVA"
-    assert cfg.broker_port == 19974
+    assert cfg.vendor == "dreame" and cfg.manufacturer == "Dreame"
+    assert cfg.broker_port == 19973
     assert cfg.api_port == 13267
     assert cfg.upload_http_port == 19980
     assert cfg.web_port == 8099
@@ -152,8 +152,8 @@ def test_negative_device_id(tmp_path):
 
 # ---- extra_robots (several robots on one add-on) -----------------------------------------------------------------
 
-from mova_local.config import _slug, extra_entries, robot_configs  # noqa: E402
-from mova_local.discovery import slug  # noqa: E402
+from pipe_dreame.config import _slug, extra_entries, robot_configs  # noqa: E402
+from pipe_dreame.discovery import slug  # noqa: E402
 
 UP = {"device_name": "V50 Ultra Complete up", "device_ip": "192.0.2.11"}
 
@@ -178,7 +178,7 @@ def test_extra_robot_gets_its_own_identity_and_the_shared_options(tmp_path):
                                                                   "54:a0:ab:00:00:02")
     assert (up.region, up.tls_cert_file, up.mqtt_port, up.device_model) == ("us", cfg.tls_cert_file, 1883,
                                                                               cfg.device_model)
-    assert up.photo_export and up.photo_export_dir == "/media/mova/photos/v50_ultra_complete_up"
+    assert up.photo_export and up.photo_export_dir == "/media/dreame/photos/v50_ultra_complete_up"
     # what the add-on runs once stays with the first robot
     assert not (up.hub or up.album_export or up.camera_pin or up.robot_firmware or up.rt_url or up.tx_product_key
                 or up.extra_robots)

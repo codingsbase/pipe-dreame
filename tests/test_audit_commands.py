@@ -6,9 +6,9 @@ import json
 import pytest
 from test_commands import FakeRobot, action, prop, run
 
-from mova_local import commands, entities
-from mova_local.broker import RobotOffline
-from mova_local.commands import Commands
+from pipe_dreame import commands, entities
+from pipe_dreame.broker import RobotOffline
+from pipe_dreame.commands import Commands
 
 
 @pytest.fixture(autouse=True)

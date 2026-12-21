@@ -6,11 +6,11 @@ import json
 import pytest
 from test_main import fakes, wcfg  # noqa: F401  (fixture)
 
-from mova_local import __main__ as entry
-from mova_local import preflight as pf
-from mova_local import say
-from mova_local import web
-from mova_local.config import load
+from pipe_dreame import __main__ as entry
+from pipe_dreame import preflight as pf
+from pipe_dreame import say
+from pipe_dreame import web
+from pipe_dreame.config import load
 
 TOKEN = "a" * 40
 SUPERVISOR_SETS = ({"172.30.32.2"}, {"127.0.0.1", "::1", "172.30.32.1", "172.30.32.2"})
@@ -64,11 +64,11 @@ def test_supervisor_gateway_bound_only_with_a_token(monkeypatch):
 def _real_start(monkeypatch, tmp_path, token, standalone, check, **cfg):
     """start() on its real path (host None) with every listener on loopback; check(app) runs while it is up."""
     monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
-    monkeypatch.delenv("MOVA_LOCAL_STANDALONE", raising=False)
+    monkeypatch.delenv("PIPE_DREAME_STANDALONE", raising=False)
     if token:
         monkeypatch.setenv("SUPERVISOR_TOKEN", token)
     if standalone:
-        monkeypatch.setenv("MOVA_LOCAL_STANDALONE", "1")
+        monkeypatch.setenv("PIPE_DREAME_STANDALONE", "1")
     monkeypatch.setattr(entry, "binds", lambda cfg, host: dict.fromkeys(
         ("broker", "api", "uploads", "web", "hub_mqtt", "dns"), "127.0.0.1"))
     monkeypatch.setattr(entry, "supervisor_get", lambda path: asyncio.sleep(0, None))
@@ -117,19 +117,19 @@ def test_options_defaults_and_vendor_port(tmp_path):
     p = tmp_path / "options.json"
     p.write_text("{}")
     cfg = load(str(p))
-    assert cfg.entity_id_check is True and cfg.vendor_broker_port == 19974
-    p.write_text(json.dumps({"vendor": "dreame", "entity_id_check": False}))
+    assert cfg.entity_id_check is True and cfg.vendor == "dreame" and cfg.vendor_broker_port == 19973
+    p.write_text(json.dumps({"vendor": "mova", "entity_id_check": False}))
     cfg = load(str(p))
-    assert cfg.entity_id_check is False and cfg.vendor_broker_port == 19973 and cfg.manufacturer == "Dreame"
+    assert cfg.entity_id_check is False and cfg.vendor_broker_port == 19974 and cfg.manufacturer == "MOVA"
 
 
-@pytest.mark.parametrize("example", ["options.example.json", "options.dreame.example.json"])
-def test_docker_examples_load(example):
+@pytest.mark.parametrize("example, vendor, port", [("options.example.json", "dreame", 19973),
+                                                   ("options.mova.example.json", "mova", 19974)])
+def test_docker_examples_load(example, vendor, port):
     from pathlib import Path
     cfg = load(str(Path(__file__).parent.parent / "docker" / example))
     assert cfg.entity_id_check is False and cfg.tls_cert_file == "/ssl/chain.pem"
-    if "dreame" in example:
-        assert cfg.broker_port == cfg.vendor_broker_port == 19973
+    assert cfg.vendor == vendor and cfg.broker_port == cfg.vendor_broker_port == port
 
 
 class _Stats:
@@ -159,7 +159,7 @@ def test_entity_id_check_off_is_reported_as_skipped():
 def test_entity_id_check_off_publishes_real_ids(tls_files, tmp_path, monkeypatch, check):
     from test_discovery import ha_ctx
     from test_discovery_all import P, by_entity
-    from mova_local import discovery
+    from pipe_dreame import discovery
     monkeypatch.setattr(discovery, "interlock", lambda *a: asyncio.sleep(0, False))  # HA unreachable: E13 holds
 
     async def go():
@@ -211,7 +211,7 @@ def test_ha_token_order(monkeypatch):
 def test_time_zone_through_ha_url(monkeypatch):
     from test_settings import TZ, FakeCtx, route
 
-    from mova_local import settings as st
+    from pipe_dreame import settings as st
     seen = []
 
     async def fetch(method, url, body=b"", headers=None):
@@ -228,7 +228,7 @@ def test_time_zone_through_ha_url(monkeypatch):
 
 
 def test_id_check_through_ha_url(monkeypatch):
-    from mova_local import discovery, hass_ws
+    from pipe_dreame import discovery, hass_ws
     calls = []
 
     async def call(url, token, message):

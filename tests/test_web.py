@@ -5,9 +5,9 @@ import json
 import pytest
 from conftest import DID, Client
 
-from mova_local import httpd, web
-from mova_local.__main__ import start, stop
-from mova_local.config import Config
+from pipe_dreame import httpd, web
+from pipe_dreame.__main__ import start, stop
+from pipe_dreame.config import Config
 
 
 def run(coro):
@@ -91,9 +91,9 @@ def test_start_wires_broker_robot_and_state(tls_files, tmp_path):
 
 from conftest import http_request  # noqa: E402
 
-from mova_local.broker import RobotOffline  # noqa: E402
-from mova_local.commands import RateLimited  # noqa: E402
-from mova_local.guard import Denied  # noqa: E402
+from pipe_dreame.broker import RobotOffline  # noqa: E402
+from pipe_dreame.commands import RateLimited  # noqa: E402
+from pipe_dreame.guard import Denied  # noqa: E402
 
 
 @pytest.mark.parametrize("peer, classes", [

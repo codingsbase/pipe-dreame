@@ -1,4 +1,4 @@
-"""PHASE2 §E F6: per-room settings, cleaning order, floor material (mova_local/rooms.py). Code-built tails only."""
+"""PHASE2 §E F6: per-room settings, cleaning order, floor material (pipe_dreame/rooms.py). Code-built tails only."""
 import asyncio
 import json
 from types import SimpleNamespace
@@ -8,8 +8,8 @@ from conftest import DID
 from test_cloud_api import ctrl, reply, run
 from test_seams import post, seam_ctx
 
-from mova_local import mapdata, rooms
-from mova_local.store import Store
+from pipe_dreame import mapdata, rooms
+from pipe_dreame.store import Store
 
 TAIL = {
     "seg_inf": {

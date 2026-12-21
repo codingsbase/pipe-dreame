@@ -1,4 +1,4 @@
-"""PLAN3 slice B: shortcuts over action 4/8 (mova_local/shortcuts.py). Code-built lists and tasks only."""
+"""PLAN3 slice B: shortcuts over action 4/8 (pipe_dreame/shortcuts.py). Code-built lists and tasks only."""
 import base64
 import json
 import asyncio
@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import pytest
 from test_cloud_api import run
 
-from mova_local.commands import RateLimited
-from mova_local import guard as guard_mod
-from mova_local import mapdata, shortcuts
-from mova_local.guard import Denied, Guard
-from mova_local.store import Store
+from pipe_dreame.commands import RateLimited
+from pipe_dreame import guard as guard_mod
+from pipe_dreame import mapdata, shortcuts
+from pipe_dreame.guard import Denied, Guard
+from pipe_dreame.store import Store
 
 
 def b64(text):
@@ -296,8 +296,8 @@ def test_real_seam_rate_limits_and_peer_classes(tls_files, tmp_path, monkeypatch
     from test_cruise import stored
     from test_seams import post
 
-    from mova_local import commands, cruise, httpd, web
-    from mova_local.provider import Context
+    from pipe_dreame import commands, cruise, httpd, web
+    from pipe_dreame.provider import Context
 
     monkeypatch.setattr(commands, "REFRESH_DELAY", 60)  # no read-back inside this test
 

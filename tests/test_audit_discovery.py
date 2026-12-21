@@ -16,11 +16,11 @@ from test_discovery import BASE, ha_ctx
 from test_discovery_all import P, SHADOW, by_entity, push
 from test_robot import CFG, CTRL, NOW, RESULT, ROBOT, items_for
 
-from mova_local import discovery, entities, hass_ws, robot as r, say
-from mova_local.broker import Broker
-from mova_local.guard import Guard
-from mova_local.robot import Robot
-from mova_local.store import Store
+from pipe_dreame import discovery, entities, hass_ws, robot as r, say
+from pipe_dreame.broker import Broker
+from pipe_dreame.guard import Guard
+from pipe_dreame.robot import Robot
+from pipe_dreame.store import Store
 
 TOKEN = "token-placeholder-1234"
 REAL = dict(device_name="MOVA V50", discovery_set="all")
@@ -80,7 +80,7 @@ async def fake_ws(answers):
 
 FREE = {"success": False, "error": {"code": "not_found", "message": "Entity not found"}}
 OURS = {"success": True, "result": {"entity_id": f"sensor.{P}_state", "platform": "mqtt",
-                                    "unique_id": f"mova_local_{DID}_state"}}
+                                    "unique_id": f"pipe_dreame_{DID}_state"}}
 OTHER_MQTT = {"success": True, "result": {"platform": "mqtt", "unique_id": "someone_else_state"}}
 HELD = {"success": True, "result": {"platform": "dreame_vacuum", "unique_id": "x"}}
 BROKEN = {"success": False, "error": {"code": "unknown_error", "message": "x"}}
@@ -100,7 +100,7 @@ def test_interlock_from_the_registry(tls_files, tmp_path, monkeypatch, caplog, a
                 await asyncio.sleep(0.3)
                 assert (f"sensor.{P}_state" in by_entity(ha)) is published
                 if not published:
-                    assert not any(f"mova_local_{DID}_state/" in p.topic for p in ha.pubs)
+                    assert not any(f"pipe_dreame_{DID}_state/" in p.topic for p in ha.pubs)
                 assert seen[0]["type"] == "config/entity_registry/get"
                 assert seen[0]["entity_id"] == f"sensor.{P}_state"
         assert len([x for x in caplog.records if x.levelno >= logging.ERROR]) == errors
@@ -140,14 +140,14 @@ def test_interlock_fails_closed_on_bad_auth_or_no_answer(tls_files, tmp_path, mo
             async with ha_ctx(tls_files, tmp_path, **REAL) as (ha, ctx):
                 await ha.until(lambda: f"sensor.{P}_schedules" in by_entity(ha))
                 await asyncio.sleep(0.6)
-                assert not any(f"mova_local_{DID}_state" in p.topic for p in ha.pubs)
+                assert not any(f"pipe_dreame_{DID}_state" in p.topic for p in ha.pubs)
     run(go())
 
 
 # 6. a bad robot value never stops discovery
 
 def test_a_failing_state_part_is_logged_once_and_the_rest_continues(tls_files, tmp_path, monkeypatch, caplog):
-    caplog.set_level(logging.WARNING, logger="mova_local.discovery")
+    caplog.set_level(logging.WARNING, logger="pipe_dreame.discovery")
 
     def broken(c):
         raise OverflowError("x")

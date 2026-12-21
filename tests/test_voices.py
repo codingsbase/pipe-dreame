@@ -10,9 +10,9 @@ from conftest import DID, http_request
 from test_cloud_api import app_ctx, ctrl, reply, run
 from test_discovery import BASE, ha_ctx
 
-from mova_local import discovery, voices
-from mova_local.store import Store
-from mova_local.uploads import Uploads, serve
+from pipe_dreame import discovery, voices
+from pipe_dreame.store import Store
+from pipe_dreame.uploads import Uploads, serve
 
 PACK = b"synthetic voice pack"  # EXTRAS §12 slice 3 vector
 MD5 = "b224245b1c6f21346bb1b08fd64b9a0f"
@@ -96,7 +96,7 @@ def test_route_refuses_other_peers_and_needs_device_ip(pack, tmp_path, caplog):
         for peer in (DEVICE, "127.0.0.1"):
             assert (await off.handle(_Get("/voice/TEST1.pack", peer)))[0] == 403
         assert (await off.handle(_Get("/upload/x")))[0] == 200  # the generic probe answer is unchanged
-    with caplog.at_level("WARNING", logger="mova_local.uploads"):
+    with caplog.at_level("WARNING", logger="pipe_dreame.uploads"):
         run(go())
     assert sum("voice pack files are not served" in r.getMessage() for r in caplog.records) == 1
 
@@ -154,7 +154,7 @@ def test_route_serves_the_device_with_content_length(pack, tmp_path, caplog):
             for path in ("/voice/x", "/voice/../x.pack"):  # never the generic 200 "ok"
                 assert (await http_request(port, "GET", path, tls=False))[0] == 404
         finally:
-            from mova_local import httpd
+            from pipe_dreame import httpd
             await httpd.stop(server)
     with caplog.at_level("INFO"):
         run(go())
@@ -233,7 +233,7 @@ def test_install_gives_up_after_the_wait(pack, tls_files, tmp_path, caplog):
                 await reply(c, cmd["id"], [{"siid": 7, "piid": 2, "code": 0, "value": "FR"},
                                            {"siid": 7, "piid": 3, "code": 0, "value": {"odd": 1}}])
             await task
-    with caplog.at_level("INFO", logger="mova_local.voices"):
+    with caplog.at_level("INFO", logger="pipe_dreame.voices"):
         run(go())
     assert "voice pack TEST1: not active after" in caplog.text and "change status dict" in caplog.text
 
@@ -317,7 +317,7 @@ def test_route_serves_the_checked_file_even_if_swapped_after_the_check(pack, tmp
             status, headers, body = await http_request(port, "GET", "/voice/TEST1.pack", tls=False)
             assert swapped and (status, headers["content-length"], body) == (200, "20", PACK)
         finally:
-            from mova_local import httpd
+            from pipe_dreame import httpd
             await httpd.stop(server)
     run(go())
 
@@ -371,7 +371,7 @@ def test_robot_refusal_stops_the_install(pack, tls_files, tmp_path):
 
 # select (§4.4, §4.6)
 
-SELECT_CFG = f"homeassistant/select/mova_local_{DID}_voice_pack/config"
+SELECT_CFG = f"homeassistant/select/pipe_dreame_{DID}_voice_pack/config"
 SET, STATE = f"{BASE}/select/voice_pack/set", f"{BASE}/select/voice_pack/state"
 
 
@@ -395,7 +395,7 @@ def test_select_config_state_and_command(pack, tls_files, tmp_path):
             await ha.until(lambda: SELECT_CFG in ha.retained and len(ha.subs) == 2)
             config = json.loads(ha.retained[SELECT_CFG])
             assert config["default_entity_id"] == "select.mova_v50_voice_pack"
-            assert config["unique_id"] == f"mova_local_{DID}_voice_pack" and config["options"] == ["TEST1 Test voice"]
+            assert config["unique_id"] == f"pipe_dreame_{DID}_voice_pack" and config["options"] == ["TEST1 Test voice"]
             assert (config["command_topic"], config["state_topic"]) == (SET, STATE)
             assert config["availability_topic"] == f"{BASE}/availability"
             assert ha.subs[1].topics == ((SET, 0),)

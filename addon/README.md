@@ -1,18 +1,21 @@
-# MOVA Local (Home Assistant add-on)
+# Pipe Dreame (Home Assistant add-on)
 
-MOVA Local stands in for the MOVA cloud on your own network. It runs the MQTT broker your robot connects to, the plain HTTP server that takes the robot's map and photo uploads, and (optional) the hub for real-time video. Home Assistant entities come over MQTT discovery. The HTTPS API for the Tasshack integration is off unless you turn `integration_api` on.
+Pipe Dreame stands in for the Dreame cloud on your own network. It runs the MQTT broker your robot connects to, the plain HTTP server that takes the robot's map and photo uploads, and (optional) the hub for real-time video. Home Assistant entities come over MQTT discovery. The HTTPS API for the Tasshack integration is off unless you turn `integration_api` on.
+
+Pipe Dreame is a fork of [mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha), rebuilt with Dreame robots as the default target. The protocol code is upstream's; MOVA robots still work (see `vendor` below).
 
 ## Install
 
 1. In Home Assistant, open Settings > Add-ons > Add-on store.
-2. Open the menu (three dots), choose Repositories, and add `https://github.com/JustAnotherPU/mova-local-ha`.
-3. Find MOVA Local in the store and install it. Home Assistant builds it on your machine, which takes a few minutes.
+2. Open the menu (three dots), choose Repositories, and add `https://github.com/codingsbase/pipe-dreame`.
+3. Find Pipe Dreame in the store and install it. Home Assistant builds it on your machine, which takes a few minutes.
+4. Set `device_model` and `device_name` to your robot and save the options. The defaults are for a Dreame X40 Ultra (`dreame.vacuum.r2449a`).
 
 ## What you must bring
 
 A TLS certificate chain and private key that your robot accepts. The robot only trusts a chain that leads to the vendor's root, so a certificate authority of your own will not work. This project does not include a chain or a key and cannot supply one. Without one the add-on cannot work.
 
-1. Put the PEM chain and the private key under `/ssl/mova_local/` (for example `/ssl/mova_local/chain.pem` and `/ssl/mova_local/key.pem`).
+1. Put the PEM chain and the private key under `/ssl/pipe_dreame/` (for example `/ssl/pipe_dreame/chain.pem` and `/ssl/pipe_dreame/key.pem`).
 2. Set `tls_cert_file` and `tls_key_file` to those paths, or give the two files on the add-on's setup page.
 
 The add-on mounts `/ssl` read-only. Without the two files it starts in setup mode: only its page, the checks and (if on) the built-in DNS run, and nothing the robot talks to listens.
@@ -21,13 +24,15 @@ The add-on mounts `/ssl` read-only. Without the two files it starts in setup mod
 
 Point these names at your Home Assistant host's IP address (`<HA_IP>`) in your local DNS, exact names only:
 
-- `<SHARD>.mt.<REGION>.iot.mova-tech.com` (robot MQTT, port 19974)
-- `<REGION>.iot.mova-tech.com` (integration API, port 13267; only with `integration_api` on)
+- `<SHARD>.mt.<REGION>.iot.dreame.tech` (robot MQTT, port 19973; Dreame robots were seen using shard `10000`)
+- `<REGION>.iot.dreame.tech` (integration API, port 13267; only with `integration_api` on)
 - for real-time video: the names in VIDEO.md §5.3 (the SDK's MQTT name holds your `tx_product_key` in lower case, three STUN names, one gateway name)
+
+With `vendor: mova` the names are `<SHARD>.mt.<REGION>.iot.mova-tech.com` (robot MQTT, port 19974; shard `20000`) and `<REGION>.iot.mova-tech.com` (integration API).
 
 Then make the robot use that DNS server (a router or DHCP setting). With `dns: on` the add-on answers these names itself on `<HA_IP>` port 53 (UDP) and refuses every other name; send only the robot, or only these names, to it. It is not a resolver for the house.
 
-Do not rewrite `*.dreame.tech`. Other Dreame devices in the house may still need the real Dreame cloud. To go back to the vendor cloud (firmware update, re-pairing), turn the overrides off and power-cycle the robot.
+Only rewrite the names of the vendor you chose. Other Dreame devices in the house may still need the real `*.dreame.tech` cloud, and MOVA devices the real `*.mova-tech.com` cloud. To go back to the vendor cloud (firmware update, re-pairing), turn the overrides off and power-cycle the robot.
 
 ## Block the robot's internet access
 
@@ -44,13 +49,14 @@ A Dreame r9419h was also seen asking `114.114.114.114` directly when the router 
 - `integration_host`: leave empty unless Home Assistant cannot reach `advertise_host`, as with a port forward that only the robot passes through. It is the broker address the Tasshack integration is given, and the address its API name resolves to; empty = `advertise_host`.
 - `tls_cert_file`, `tls_key_file`: see above.
 - `device_id`: the robot's DID. If you leave it empty, the add-on learns it the first time the robot connects and keeps it.
-- `vendor`: the cloud the robot was paired with, `mova` (default) or `dreame`. A Dreame robot also needs `broker_port` 19973 and its own `device_model` and `device_name`.
+- `vendor`: the cloud the robot was paired with, `dreame` (default) or `mova`. A MOVA robot needs `broker_port` 19974, its own `device_model` and `device_name`, and the MOVA DNS names above.
 - `ha_url`, `ha_token`: leave empty in the add-on. They are for plain Docker without the Supervisor ([docs/DOCKER.md](../docs/DOCKER.md)).
 - `entity_id_check`: on by default. Before it publishes entity ids, the add-on asks Home Assistant whether `sensor.<device name>_state` is free. Turn it off only without the Supervisor ([docs/DOCKER.md](../docs/DOCKER.md)), and only after you checked that id yourself.
 
-- `device_name`: default `MOVA V50 Ultra`. Home Assistant builds the entity IDs from it when the entities are first published, so set it to your model before the first start.
+- `device_model`: default `dreame.vacuum.r2449a` (Dreame X40 Ultra). The model is in the vendor app under the robot's settings. It also picks per-model entities: on `mova.vacuum.r2582a` the Route select offers `intensive` and `deep` as well as `quick` and `standard`.
+- `device_name`: default `Dreame X40 Ultra`. Home Assistant builds the entity IDs from it when the entities are first published, so set it to your model before the first start.
 - `mqtt_host`, `mqtt_port`, `mqtt_username`, `mqtt_password`: Home Assistant's MQTT broker, where the entities are published. Leave `mqtt_host` empty to use the Mosquitto broker add-on: the add-on asks the Supervisor for it at start. With no broker the add-on publishes no entities.
-- `hub_gateway`: `on` makes the hub answer the robot's Tencent gateway calls (port 80), for robots that won't start video without them, such as the Dreame X50 Ultra EU. The robot saves this setting. Before you uninstall the add-on, change the hub's IP or take the robot back to the vendor cloud, set `reset` (or `off`) and let the robot connect once. `off` (the default) is all the MOVA V50 needs.
+- `hub_gateway`: `on` makes the hub answer the robot's Tencent gateway calls (port 80), for robots that won't start video without them, such as the Dreame X50 Ultra EU and X50 Master EU. The robot saves this setting. Before you uninstall the add-on, change the hub's IP or take the robot back to the vendor cloud, set `reset` (or `off`) and let the robot connect once. `off` (the default) is all the MOVA V50 needs; try `on` when real-time video on a Dreame robot does not start with `hub` on.
 - `hub_gateway_port`: leave at 80, unless the robot reaches the hub through a port forward and port 80 is taken on this host: forward port 80 to this port. The add-on cannot check the forward, so it logs a reminder at every start.
 - `dns_check_resolver`: leave empty if your router answers DNS. If AdGuard Home or Pi-hole on another host holds the rewrites for the robot, set its IPv4 address so the setup check asks it instead of the router.
 - `hub`: run the real-time video hub inside the add-on (needs `tx_product_key`, `tx_device_name`, `tx_device_secret` and `camera_pin`). `rt_url` can then stay empty. The robot sends no real-time video while Do Not Disturb is on, and after a restart of this add-on video comes back in two to six minutes.
@@ -58,9 +64,9 @@ A Dreame r9419h was also seen asking `114.114.114.114` directly when the router 
 - `camera_pin_remove`: off by default. It adds PIN removal and setting a first PIN to the setup page. Run once on a real robot. Removing the PIN stops real-time video until a PIN is set again, and the robot deletes its pictures. To set a PIN again: read the PIN state, switch the button reset on, do the step the page names on the robot itself (on the test robot: tap its Dock button three times), set the PIN, switch the button reset off, then restart the add-on. If setting a PIN fails, the way back is the vendor app through the cloud.
 - `camera_pin_change`: off by default. It turns on the camera PIN change on the setup page. Leave `camera_pin` empty and save the current PIN on the setup page first: the change is refused while `camera_pin` is set. Store the new PIN in your password manager before you change it. Tested on a real robot (a change and the change back), with real-time video working after each.
 - `photo_export`: off by default. Saves each new obstacle and pet photo to `photo_export_dir` with a `.json` beside it, after each task once the robot is back on the dock, and publishes the "Last photo" image and the "Photo" event (`pet` or `obstacle`). With `obstacle_photos` off it exports only photos the add-on already has. See the repository README.
-- `photo_export_dir`: default `/media/mova/photos`. To use a NAS, add it in Home Assistant under Settings > System > Storage > Add network storage with usage "Media", then point this at `/media/<share name>/...`. The first folder under `/media` must already exist (a share's mount point is never created); with the default, create `/media/mova` once.
+- `photo_export_dir`: default `/media/dreame/photos`. To use a NAS, add it in Home Assistant under Settings > System > Storage > Add network storage with usage "Media", then point this at `/media/<share name>/...`. The first folder under `/media` must already exist (a share's mount point is never created); with the default, create `/media/dreame` once.
 - `album_export`: off by default; needs `photo_export` and `album_iv`. Copies the robot's own album (cruise and "take photo" pictures, pet GIFs) to `photo_export_dir/album/<date>/` with a `.json` beside each file, and fires the "Photo" event with type `album`. Checks every 15 minutes while the robot is finished on the dock; asks the robot for nothing more while the album is empty or unchanged. Never deletes anything on the robot. Waits until one obstacle photo fetched with a password (once per firmware) has come back encrypted; stops for good (`/data/album_halted`, removed by hand) if an upload ever comes back without that encryption. Built from firmware reading only, not tested on the robot yet. See the repository README.
-- `extra_robots`: empty by default. More robots on this one add-on, as a JSON list, for example `[{"device_name": "MOVA V50 Ultra up", "device_ip": "192.168.1.51"}]`. Each needs its own `device_name` and `device_ip`, and the first robot needs `device_ip` set too. See [docs/MULTI-ROBOT.md](../docs/MULTI-ROBOT.md).
+- `extra_robots`: empty by default. More robots on this one add-on, as a JSON list, for example `[{"device_name": "Dreame X40 Ultra upstairs", "device_ip": "192.168.1.51"}]`. Each needs its own `device_name` and `device_ip`, and the first robot needs `device_ip` set too. See [docs/MULTI-ROBOT.md](../docs/MULTI-ROBOT.md).
 - `album_iv`: empty by default. The album IV, a constant of the robot's firmware, as 32 hex characters. This repository does not include it and does not say how to get it. While it is empty, the album export does nothing.
 
 Leave the port options at their defaults.
@@ -75,11 +81,11 @@ Version 0.3.0 added the other map edits (thresholds, curtains, low-lying areas, 
 
 The add-on does not start on boot. Once it runs, the robot talks to it instead of the vendor cloud, so start it yourself when you are ready.
 
-The add-on uses the host's network. These ports must be free on the host: 19974 and 19980 (TCP), 8099 (TCP, the page, loopback and the Supervisor network only), 13267 (TCP) with `integration_api` on, 8883 (TCP), 20002 (UDP) and 18080 (TCP, loopback) with `hub` on, 80 (TCP, or `hub_gateway_port`) with `hub_gateway` on or reset, and 53 (UDP) with `dns` on. If another add-on uses 8883, move its host port and set `hub_passthrough` to `host:port` so its clients still reach it.
+The add-on uses the host's network. These ports must be free on the host: 19973 (or 19974 with `vendor: mova`) and 19980 (TCP), 8099 (TCP, the page, loopback and the Supervisor network only), 13267 (TCP) with `integration_api` on, 8883 (TCP), 20002 (UDP) and 18080 (TCP, loopback) with `hub` on, 80 (TCP, or `hub_gateway_port`) with `hub_gateway` on or reset, and 53 (UDP) with `dns` on. If another add-on uses 8883, move its host port and set `hub_passthrough` to `host:port` so its clients still reach it.
 
 ## Voice packs (optional)
 
-Put the pack files (`<ID>.pack`) and the vendor's sound-package list as `catalog.json` in `/share/mova-voices/`. The add-on mounts `/share` read-only. The "Voice pack" select appears when the catalogue lists at least one pack whose file is there, and installs only while the robot is docked. The robot downloads the pack from the upload port, so `device_ip` must be set.
+Put the pack files (`<ID>.pack`) and the vendor's sound-package list as `catalog.json` in `/share/dreame-voices/`. The add-on mounts `/share` read-only. The "Voice pack" select appears when the catalogue lists at least one pack whose file is there, and installs only while the robot is docked. The robot downloads the pack from the upload port, so `device_ip` must be set.
 
 ## Speaking through the robot (optional)
 
@@ -89,4 +95,4 @@ Put the pack files (`<ID>.pack`) and the vendor's sound-package list as `catalog
 
 ## For maintainers
 
-Home Assistant builds the add-on from the `addon/` folder only, so `addon/mova_local/` is a committed copy of `mova_local/`. After changing the code, run `tools/release.sh` from the repository root and commit the copy with the change. `tests/test_addon_packaging.py` fails while the two differ.
+Home Assistant builds the add-on from the `addon/` folder only, so `addon/pipe_dreame/` is a committed copy of `pipe_dreame/`. After changing the code, run `tools/release.sh` from the repository root and commit the copy with the change. `tests/test_addon_packaging.py` fails while the two differ.

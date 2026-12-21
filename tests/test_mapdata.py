@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from mova_local import frames, mapdata
-from mova_local.frames import Frame
+from pipe_dreame import frames, mapdata
+from pipe_dreame.frames import Frame
 
 
 def b64(s):

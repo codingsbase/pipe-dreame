@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from mova_local.store import Store
+from pipe_dreame.store import Store
 
 DID = "1000000001"  # placeholder
 
@@ -281,7 +281,7 @@ def test_ledger_import_refuses_a_bad_file_without_merging(tmp_path):
 
 
 def test_quarantine_keeps_uploads_0700_and_drops_the_oldest_beyond_the_cap(tmp_path, monkeypatch):
-    import mova_local.store as store_mod
+    import pipe_dreame.store as store_mod
     monkeypatch.setattr(store_mod, "QUARANTINE_FILES", 3)
     monkeypatch.setattr(store_mod, "QUARANTINE_BYTES", 25)
     s = store_mod.Store(tmp_path)

@@ -4,8 +4,8 @@ Synthetic data only."""
 import asyncio
 import random
 
-from mova_local.hub.xnet import info, wire
-from mova_local.hub.xnet.xntp import Receiver, Sender
+from pipe_dreame.hub.xnet import info, wire
+from pipe_dreame.hub.xnet.xntp import Receiver, Sender
 
 OK_HEAD = b"HTTP/1.1 200 OK\r\nServer: fake\r\nTransfer-Encoding: chunked\r\n\r\n"
 

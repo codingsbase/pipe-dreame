@@ -13,9 +13,9 @@ import subprocess
 
 import pytest
 
-from mova_local import mqtt_codec as m
-from mova_local.hub import aes, gateway
-from mova_local.hub import mqtt as hubmqtt
+from pipe_dreame import mqtt_codec as m
+from pipe_dreame.hub import aes, gateway
+from pipe_dreame.hub import mqtt as hubmqtt
 from test_hub import hub_files  # noqa: F401 (pytest fixture)
 from test_hub import DN, INFO, KEY, PK, make_cfg, packets, psk_client, read_secret, run, start_embedded
 
@@ -197,11 +197,11 @@ def test_configure_p2p_after_the_time_request_once_per_session(tmp_path, hub_fil
                 assert len(got) == 1
             else:
                 assert got[1].topic == f"$video/down/service/{PK}/{DN}"
-                assert json.loads(got[1].payload) == {"method": "configureP2P", "clientToken": "mova-local",
+                assert json.loads(got[1].payload) == {"method": "configureP2P", "clientToken": "pipe-dreame",
                                                       "params": params}
                 assert len(await time_request(r, w)) == 1  # once per session: the robot saves it to flash
                 w.write(m.build_publish(f"$video/up/service/{PK}/{DN}", json.dumps(
-                    {"method": "configureP2PReply", "clientToken": "mova-local", "code": 0}).encode()))
+                    {"method": "configureP2PReply", "clientToken": "pipe-dreame", "code": 0}).encode()))
                 await asyncio.sleep(0.1)
                 assert state.exists() == (mode == "on")  # "on" is remembered, a taken reset forgets it
             w.close()
@@ -229,7 +229,7 @@ def test_configure_p2p_without_a_time_request(tmp_path, hub_files):
 def test_the_log_says_why_no_configure_p2p_went_out(tmp_path, hub_files, caplog):
     """#30 (V50 fw 4.3.9_3463): no configureP2P and no log line saying why. The log now names the SDK's topics,
     with the robot's ids masked (logs go into public issues), and the condition that stopped configureP2P."""
-    caplog.set_level(logging.DEBUG, logger="mova_local.hub.mqtt")
+    caplog.set_level(logging.DEBUG, logger="pipe_dreame.hub.mqtt")
 
     async def go():
         hub = await started(make_cfg(tmp_path, hub_files, gateway="on", gateway_port=0))
@@ -263,7 +263,7 @@ def test_off_still_undoes_a_setting_the_robot_holds(tmp_path, hub_files):
             got = await time_request(r, w)
             assert json.loads(got[1].payload)["params"] == {}
             w.write(m.build_publish(f"$video/up/service/{PK}/{DN}", json.dumps(
-                {"method": "configureP2PReply", "clientToken": "mova-local", "code": 0}).encode()))
+                {"method": "configureP2PReply", "clientToken": "pipe-dreame", "code": 0}).encode()))
             await asyncio.sleep(0.1)
             assert not state.exists()
             w.close()

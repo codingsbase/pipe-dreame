@@ -10,23 +10,23 @@ import subprocess
 
 import pytest
 
-from mova_local import mqtt_codec as m
-from mova_local.broker import Broker, tls_context
+from pipe_dreame import mqtt_codec as m
+from pipe_dreame.broker import Broker, tls_context
 
 DID = "1000000001"  # placeholder
 UID = "uid-placeholder-77"  # placeholder for the robot's old account uid
-MODEL = "mova.vacuum.r2582a"
+MODEL = "dreame.vacuum.r2449a"
 
 
 @pytest.fixture(autouse=True)
 def fresh_peer_sets(monkeypatch):
     """start() without a host and without SUPERVISOR_TOKEN narrows web's trust sets in place (plain Docker); every
     test gets its own copies so that never reaches the next test."""
-    from mova_local import web
+    from pipe_dreame import web
     monkeypatch.setattr(web, "INGRESS_PEERS", set(web.INGRESS_PEERS))
     monkeypatch.setattr(web, "EXTRAS_PEERS", set(web.EXTRAS_PEERS))
     monkeypatch.setattr(web, "STANDALONE", web.STANDALONE)
-    from mova_local import say  # say.use_home_assistant (ha_url) rebinds these module values
+    from pipe_dreame import say  # say.use_home_assistant (ha_url) rebinds these module values
     for name in ("HA", "HA_WS", "_direct_token"):
         monkeypatch.setattr(say, name, getattr(say, name))
 
@@ -34,7 +34,7 @@ def fresh_peer_sets(monkeypatch):
 @pytest.fixture(autouse=True)
 def voice_folder(tmp_path_factory, monkeypatch):
     """Every test gets its own empty voice folder: no test reads the real /share."""
-    from mova_local import voices
+    from pipe_dreame import voices
     folder = tmp_path_factory.mktemp("voices")
     monkeypatch.setattr(voices, "FOLDER", folder)
     return folder

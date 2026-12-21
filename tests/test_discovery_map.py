@@ -15,9 +15,9 @@ from test_discovery_all import P, PREFIX, SHADOW, by_entity, push
 from test_forward import saved_list, write_saved
 from test_mapimg import A_ID, B_ID, ROWS, make_frame
 
-from mova_local import commands, discovery, frames, mapimg
-from mova_local.config import ConfigError, load
-from mova_local.discovery import Discovery
+from pipe_dreame import commands, discovery, frames, mapimg
+from pipe_dreame.config import ConfigError, load
+from pipe_dreame.discovery import Discovery
 
 IMAGE, ATTRS, AVAIL = f"{BASE}/camera/map/image", f"{BASE}/camera/map/attributes", f"{BASE}/avail/map"
 IN_A = (-875, -375, 45)  # centre of cell (2, 2): room A of the synthetic map
@@ -51,9 +51,9 @@ def test_camera_config_image_once_and_pose_attributes(tls_files, tmp_path):
             await ha.until(lambda: IMAGE in ha.retained and ATTRS in ha.retained)
             cfg = by_entity(ha)[f"camera.{P}_shadow_map"]
             assert cfg["name"] == "Current Map" and cfg["topic"] == IMAGE and cfg["json_attributes_topic"] == ATTRS
-            assert cfg["unique_id"] == f"mova_local_{DID}_shadow_map"
+            assert cfg["unique_id"] == f"pipe_dreame_{DID}_shadow_map"
             assert cfg["availability"] == [{"topic": f"{BASE}/availability"}, {"topic": AVAIL}]
-            assert f"{PREFIX}/camera/mova_local_{DID}_shadow_map/config" in ha.retained
+            assert f"{PREFIX}/camera/pipe_dreame_{DID}_shadow_map/config" in ha.retained
             assert ha.retained[AVAIL] == b"online"
             assert ha.retained[IMAGE] == mapimg.build(make_frame()).png
             first = json.loads(ha.retained[ATTRS])
@@ -94,7 +94,7 @@ def test_image_again_only_when_the_picture_changes(tls_files, tmp_path):
 
 
 def test_image_over_the_cap_not_published(tls_files, tmp_path, monkeypatch, caplog):
-    caplog.set_level(logging.WARNING, logger="mova_local.discovery")
+    caplog.set_level(logging.WARNING, logger="pipe_dreame.discovery")
     monkeypatch.setattr(discovery, "IMAGE_MAX", 10)
     save(tmp_path)
 
@@ -109,7 +109,7 @@ def test_image_over_the_cap_not_published(tls_files, tmp_path, monkeypatch, capl
 
 
 def test_unusable_map_keeps_discovery_running(tls_files, tmp_path, monkeypatch, caplog):
-    caplog.set_level(logging.WARNING, logger="mova_local.discovery")
+    caplog.set_level(logging.WARNING, logger="pipe_dreame.discovery")
 
     def broken(*a, **k):
         raise KeyError("x")

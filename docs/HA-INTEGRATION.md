@@ -1,6 +1,7 @@
-# mova-local: cloud API for the Home Assistant integration (clean-room spec)
+# pipe-dreame: cloud API for the Home Assistant integration (clean-room spec)
 
 This file describes what the Tasshack `dreame_vacuum` integration (v2.0.3, MIT) expects from the vendor cloud when it runs with account type "MOVA" (Dreame-cloud mode), and how the add-on must answer.
+The observations below were captured with `vendor: mova` (the upstream default). Pipe Dreame defaults to `vendor: dreame`: the integration then uses account type "Dreame", the API host is `<REGION>.iot.dreame.tech`, `bindDomain` carries `broker_port` 19973 and the device records use your `device_model` (default `dreame.vacuum.r2449a`); the endpoints and reply shapes are the same.
 Conventions, evidence tags and placeholders: see `PROTOCOL.md` §0.
 
 The integration's side is documented from Tasshack `dreame_vacuum` itself.

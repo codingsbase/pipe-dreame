@@ -1,5 +1,5 @@
-"""Add-on packaging: config.yaml matches mova_local/config.py option for option (names, types, defaults); the Dockerfile,
-build.yaml, repository.yaml and the release copy of mova_local/ under addon/ (PHASE2 §C1, §C2, §D7, slice H3)."""
+"""Add-on packaging: config.yaml matches pipe_dreame/config.py option for option (names, types, defaults); the Dockerfile,
+build.yaml, repository.yaml and the release copy of pipe_dreame/ under addon/ (PHASE2 §C1, §C2, §D7, slice H3)."""
 import dataclasses
 import re
 import shutil
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from mova_local.config import Config
+from pipe_dreame.config import Config
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_YAML = ROOT / "addon" / "config.yaml"
@@ -88,7 +88,7 @@ def test_ports_robot_api_upload_only_and_web_is_ingress():
 def test_addon_header():
     blocks = _blocks()
     pyproject = (Path(__file__).parent.parent / "pyproject.toml").read_text()
-    assert blocks["slug"] == "mova_local" and f'version = "{blocks["version"]}"' in pyproject  # one version for both
+    assert blocks["slug"] == "pipe_dreame" and f'version = "{blocks["version"]}"' in pyproject  # one version for both
     assert blocks["boot"] == "manual" and blocks["startup"] == "application" and blocks["init"] is False
 
 
@@ -125,7 +125,7 @@ def test_cmd_keeps_the_supervisor_environment():
     # observed live 05/12: without with-contenv, SUPERVISOR_TOKEN is missing and /api/say answers 500
     text = (CONFIG_YAML.parent / "Dockerfile").read_text()
     cmd = [l for l in text.splitlines() if l.startswith("CMD ")]
-    assert cmd == ['CMD ["/usr/bin/with-contenv", "python3", "-m", "mova_local", "/data/options.json", "/data"]']
+    assert cmd == ['CMD ["/usr/bin/with-contenv", "python3", "-m", "pipe_dreame", "/data/options.json", "/data"]']
 
 
 # --- Packaging keys owned by slice W (PHASE2 §C1, §C3, §D1). Written red in H3; green since W.
@@ -235,18 +235,18 @@ def _tree(root):
 
 
 def test_release_copy_equals_source():
-    copy = CONFIG_YAML.parent / "mova_local"
+    copy = CONFIG_YAML.parent / "pipe_dreame"
     if not copy.exists():
         pytest.skip("no release copy in addon/ (made by tools/release.sh on the published branch)")
-    assert _tree(copy) == _tree(ROOT / "mova_local")
+    assert _tree(copy) == _tree(ROOT / "pipe_dreame")
     assert not [p for p in copy.rglob("*") if p.name in EXCLUDED_DIRS or p.suffix == ".pyc" or p.name.startswith("._")]
 
 
 def test_release_script(tmp_path):
     for rel, data in {"repository.yaml": "name: x\n", "addon/config.yaml": "name: x\n",
-                      "mova_local/__init__.py": "", "mova_local/hub/mqtt.py": "x = 1\n", "mova_local/ui/page.html": "<p>",
-                      "mova_local/__pycache__/a.cpython-314.pyc": "", "mova_local/hub/b.pyc": "", "mova_local/._mqtt.py": "",
-                      "mova_local/.DS_Store": "", "mova_local/tests/test_x.py": "", "addon/mova_local/stale.py": "old"}.items():
+                      "pipe_dreame/__init__.py": "", "pipe_dreame/hub/mqtt.py": "x = 1\n", "pipe_dreame/ui/page.html": "<p>",
+                      "pipe_dreame/__pycache__/a.cpython-314.pyc": "", "pipe_dreame/hub/b.pyc": "", "pipe_dreame/._mqtt.py": "",
+                      "pipe_dreame/.DS_Store": "", "pipe_dreame/tests/test_x.py": "", "addon/pipe_dreame/stale.py": "old"}.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(data)
     (tmp_path / "tools").mkdir()
@@ -254,10 +254,10 @@ def test_release_script(tmp_path):
     script = str(tmp_path / "tools" / "release.sh")
 
     refused = subprocess.run(["bash", script], cwd=tmp_path / "addon", capture_output=True)
-    assert refused.returncode != 0 and (tmp_path / "addon/mova_local/stale.py").exists()  # outside the root: nothing touched
+    assert refused.returncode != 0 and (tmp_path / "addon/pipe_dreame/stale.py").exists()  # outside the root: nothing touched
 
     assert subprocess.run(["bash", script], cwd=tmp_path, capture_output=True).returncode == 0
-    copied = {p.relative_to(tmp_path / "addon/mova_local").as_posix()
-              for p in (tmp_path / "addon/mova_local").rglob("*") if p.is_file()}
+    copied = {p.relative_to(tmp_path / "addon/pipe_dreame").as_posix()
+              for p in (tmp_path / "addon/pipe_dreame").rglob("*") if p.is_file()}
     assert copied == {"__init__.py", "hub/mqtt.py", "ui/page.html"}  # stale file gone, caches, tests, metadata left out
-    assert _tree(tmp_path / "addon/mova_local") == _tree(tmp_path / "mova_local")
+    assert _tree(tmp_path / "addon/pipe_dreame") == _tree(tmp_path / "pipe_dreame")

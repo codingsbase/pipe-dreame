@@ -1,4 +1,4 @@
-# mova-local: hard rules, config options, entities (clean-room spec)
+# pipe-dreame: hard rules, config options, entities (clean-room spec)
 
 Conventions, evidence tags, and placeholders: see `PROTOCOL.md` §0.
 
@@ -58,10 +58,10 @@ Secrets come from add-on options of type `password` or from files the user provi
 No "newest upload" fallback for a missing object name. Return empty and log it (HA-INTEGRATION.md §3.9).
 
 ### R10. DNS scope
-Only rewrite the MOVA names listed in PROTOCOL.md §1 (and the Tencent names when real-time video is on). Other Dreame devices may still need the real `*.dreame.tech` [unverified].
+Only rewrite the names of the chosen vendor (`vendor`, default `dreame`: the Dreame names listed in PROTOCOL.md §1; `vendor: mova`: the MOVA names) and the Tencent names when real-time video is on. Other Dreame devices may still need the real `*.dreame.tech`, and MOVA devices the real `*.mova-tech.com` [unverified].
 
 ### R11. Packaging lessons
-- The robot dials port 19974. If the add-on maps a container port to host 19974, keep that mapping. A Supervisor network update replaces the whole port map, and losing 19974 takes the robot offline [unverified]. Simplest: listen on 19974 directly.
+- The robot dials the vendor's broker port: 19973 for Dreame, 19974 for MOVA. If the add-on maps a container port to that host port, keep that mapping. A Supervisor network update replaces the whole port map, and losing the port takes the robot offline [unverified]. Simplest: listen on it directly (the default `broker_port` is 19973).
 - Optional string options use schema `str?`. An empty value with schema `url?` stopped the add-on [unverified].
 
 ### R12. Never write to the factory service (siid 99)
@@ -72,7 +72,7 @@ Only rewrite the MOVA names listed in PROTOCOL.md §1 (and the Tencent names whe
 ### R13. Map edits: closed key table (PHASE2 §B2)
 - Action 6/2 carries exactly one `in` item, piid 4, a string holding a JSON object without duplicate keys. Every top-level key is in a closed table (`guard.FREE_KEYS`, `guard.TICKET_KEYS`); any other key is denied. The guard publishes its own canonical re-serialisation, never the caller's string.
 - Phase 3: `asa` and `hide_sneak` (low-lying areas) are free keys. `carpetmaterial` and `carpettassel` are denied: the app never sends them. `cm` passes only as an empty object with a plain integer `mapid` from 0 to 2^31 - 1, ticket or not: `mapid` -1 deletes the open temporary map.
-- Phase 3 slice F: `mapfurniture_v2` (the full furniture list of a saved map that carries `funiture_info`) and `obstacleconfirm` (pet furniture confirmed from an obstacle photo) are free keys. The v1 `mapfurniture`/`mfet` form is denied: mova-local does not build it.
+- Phase 3 slice F: `mapfurniture_v2` (the full furniture list of a saved map that carries `funiture_info`) and `obstacleconfirm` (pet furniture confirmed from an obstacle photo) are free keys. The v1 `mapfurniture`/`mfet` form is denied: pipe-dreame does not build it.
 - A 6/2 reply counts as done only when no `out` item has piid 6 above 0 (the app's own check). Above 0 the edit is refused: the route answers 502 and the journal line is voided. No piid 6 item: accepted and logged "map edit reply unconfirmed" until live test T0 shows the shape [unverified].
 
 ### R14. Tickets for irreversible calls
@@ -128,10 +128,10 @@ Option names are proposals. Defaults are the values that work for this robot.
 |---|---|---|---|
 | `device_id` | str? | `""` (set it) | Robot DID. Used for topics, the device record, entity ids (R7). If empty, learn it from the first `device_<DID>` CONNECT and persist it to `/data`. |
 | `device_uid` | str? | `""` | uid presented to the integration (`masterUid`, status topic). Keep empty. |
-| `device_model` | str | `mova.vacuum.r2582a` | model in topics and the device record. Also picks per-model entities: on `mova.vacuum.r2582a` the Route select offers `intensive` and `deep` (#29), so set your robot's own model |
+| `device_model` | str | `dreame.vacuum.r2449a` | model in topics and the device record. Also picks per-model entities: on `mova.vacuum.r2582a` the Route select offers `intensive` and `deep` (#29), so set your robot's own model |
 | `region` | str | `eu` | region in topics, login reply, API host name |
-| `vendor` | list(mova\|dreame) | `mova` | cloud the robot was paired with (PROTOCOL.md §1): API domain, robot broker shard, discovery manufacturer. Dreame also needs `broker_port` 19973 |
-| `device_name` | str | `MOVA V50 Ultra` | name in the device record and discovery |
+| `vendor` | list(dreame\|mova) | `dreame` | cloud the robot was paired with (PROTOCOL.md §1): API domain, robot broker shard, discovery manufacturer. MOVA needs `broker_port` 19974 |
+| `device_name` | str | `Dreame X40 Ultra` | name in the device record and discovery |
 | `mac` | str? | `""` | MAC in the device record (the integration can match on it) |
 | `device_ip` | str? | `""` | only this IP may connect as `device_*` (PROTOCOL.md §4.1) |
 
@@ -141,7 +141,7 @@ Option names are proposals. Defaults are the values that work for this robot.
 | `advertise_host` | str? | `""` | `<HA_IP>`, reachable by the robot; used in `bindDomain`, upload URLs and the DNS answers. Empty = the primary address from the Supervisor's network info, else the default-route address (shown on the setup page) |
 | `bind_host` | str? | `""` | bind address of the uploads, API and DNS listeners instead of `advertise_host`. Set it when the robot reaches this host through a port forward, so `advertise_host` is not an address of this host; two different addresses of this host fail the preflight check. With `hub`, set this host's own address, not `0.0.0.0`: STUN and the gateway bind it and our client uses it as its agent, while the robot is still told `advertise_host` (VIDEO §5.5). `0.0.0.0` opens the uploads and API ports, which have no authentication, on every interface |
 | `integration_host` | str? | `""` | broker host in the integration's `bindDomain` instead of `advertise_host`. Set it when Home Assistant cannot reach `advertise_host`, e.g. a port forward only the robot's traffic passes through. Also the address the API name resolves to (built-in DNS, its pre-flight check and the setup page recipes) |
-| `broker_port` | port | `19974` | robot MQTT (TLS); also the port in `bindDomain` |
+| `broker_port` | port | `19973` | robot MQTT (TLS); also the port in `bindDomain`. 19974 for `vendor: mova` |
 | `api_port` | port | `13267` | integration HTTPS API |
 | `upload_http_port` | port | `19980` | robot uploads, plain HTTP |
 | `web_port` | port | `8099` | UI, camera streams, diagnostics (ingress). Binds 127.0.0.1 and the Supervisor network address only (PHASE2 §C3) |
@@ -176,7 +176,7 @@ Option names are proposals. Defaults are the values that work for this robot.
 | `map_layout` | str? | `""` | saved-map pixel layout `A`, `B` or `C` (ENTITIES.md §6.3); empty = picked from the map's tail |
 | `obstacle_photos` | bool | `true` | answer `getDeiviceFile` via one 4/6 per photo (HA-INTEGRATION.md §7) |
 | `photo_export` | bool | `false` | after each task (robot finished and on the dock for 60 s) and once after start, copy the live map's new obstacle and pet photos to `photo_export_dir` with a JSON sidecar; HA image "Last photo" and event "Photo" (ENTITIES §5.10). Photos come through the gallery's `photos.Photos` (R2, R3 unchanged); a ledgered path not on disk is skipped without a call; with `obstacle_photos` off only cached photos are exported. At most 30 fresh requests per pass, 1 s apart; a fresh request that brings no JPEG ends the pass and holds fresh requests for 6 h unless that photo arrives late |
-| `photo_export_dir` | str | `/media/mova/photos` | `/media` or a folder under it (no `..`), for `photo_export`; the add-on maps `/media` read-write and never creates the first folder under `/media` (a share's mount point). A network share added in HA with usage "Media" appears under `/media/<share name>` |
+| `photo_export_dir` | str | `/media/dreame/photos` | `/media` or a folder under it (no `..`), for `photo_export`; the add-on maps `/media` read-write and never creates the first folder under `/media` (a share's mount point). A network share added in HA with usage "Media" appears under `/media/<share name>` |
 | `album_export` | bool | `false` | needs `photo_export`. Every 15 min while the robot is finished on the dock: `get_file_memory`; when the figure changed (never when it is 0), conf.json and each file not exported yet through R22 uploads, one at a time, 1 s apart, 20 per pass, stopping at the first failure (a file failing 3 passes in a row waits until the figure changes; after failed checks it backs off up to 6 h); nothing before the R22 canary has passed; saved to `<photo_export_dir>/album/<YYYY-MM-DD>/<name>` with a `.json` sidecar, never overwritten. The album key comes once from 14/1. Needs `album_iv` and the `openssl` CLI (in the image). Tested on the robot on 08/12 (two photos) |
 | `album_iv` | password? | `""` | for `album_export`: the album IV, a constant of the robot's firmware, as 32 hex characters (the hex of its 16 bytes). Not in this repository (R6): the user supplies it. Empty = the album export does nothing and asks the robot for nothing |
 | `map_destructive` | bool | `false` | class X map edits (merge, split, delete, temporary map, restore, mapping) on the ingress page. Q1 passed live 06/12 (restore of a vault archive brought a renamed room back, map image byte-identical); merge and split passed live 06/12 (then a restore to the pre-test archive); delete, temporary map and mapping are not tested live. Per-room settings (cleanset) and the cleaning order were found cleared after the run that included them, and were written back by hand. Each one takes a vault backup first |
@@ -188,7 +188,7 @@ Option names are proposals. Defaults are the values that work for this robot.
 | `camera_pin_remove` | bool | `false` | PIN state read, PIN removal, button reset and first PIN set on the ingress page (EXTRAS §6.7). Run live once 06/12 |
 | `camera_pin_change` | bool | `false` | the PIN change on the ingress page. The PIN must then live in `setup.json`, not in `camera_pin`. T5 passed live 06/12 (old to new and back, video after each) |
 | `rt_url` | str? | `""` | hub FLV URL. Empty with `hub` on = the built-in hub, `http://127.0.0.1:18080/live.flv`; empty with `hub` off = real-time off. Use `str?`, not `url?` (R11). |
-| `ledger_import_file` | str? | `""` | a list of robot paths already requested by an earlier setup (one `/data/...` path per line, e.g. under `/ssl/mova_local/`). Merged into the ledger at every start, before anything listens; a bad file stops the start (R3). |
+| `ledger_import_file` | str? | `""` | a list of robot paths already requested by an earlier setup (one `/data/...` path per line, e.g. under `/ssl/pipe_dreame/`). Merged into the ledger at every start, before anything listens; a bad file stops the start (R3). |
 
 ### Built-in Tencent hub (optional)
 | Option | Type | Default | Purpose |
@@ -241,7 +241,7 @@ The `tx_*` triple, `advertise_host`, `device_ip`, `camera_pin`, `dns` and the TL
 
 ## 3. HA MQTT discovery entities
 
-Publish on HA's broker (not the robot broker). Base topic `<prefix>/<DEVICE_ID>`, for example `mova_local/<DID>`. Unique ids `mova_local_<DID>_<object>`. Retained discovery configs under `<discovery_prefix>/<component>/mova_local_<DID>_<object>/config`. All share one device block (identifiers, name, manufacturer, model, firmware version) and the availability topic [observed].
+Publish on HA's broker (not the robot broker). Base topic `<prefix>/<DEVICE_ID>`, for example `pipe_dreame/<DID>`. Unique ids `pipe_dreame_<DID>_<object>`. Retained discovery configs under `<discovery_prefix>/<component>/pipe_dreame_<DID>_<object>/config`. All share one device block (identifiers, name, manufacturer, model, firmware version) and the availability topic [observed].
 
 ### 3.1 Lesson: ids must be fixed at start
 - The reference built its base topic, client id and unique ids from a DID that was still the placeholder `unknown` until the robot connected. After setting a fixed DID, every entity was created again with a `_2` suffix. The stale `unknown` configs had to be cleared from the broker and the entities renamed back [unverified].

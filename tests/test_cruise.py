@@ -1,4 +1,4 @@
-"""PLAN3 slice B: cruise schedules in 8.5 (mova_local/cruise.py). Code-built lists only."""
+"""PLAN3 slice B: cruise schedules in 8.5 (pipe_dreame/cruise.py). Code-built lists only."""
 import base64
 import json
 import zlib
@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import pytest
 from test_cloud_api import run
 
-from mova_local import cruise
-from mova_local import guard as guard_mod
-from mova_local.guard import Guard
-from mova_local.store import Store
+from pipe_dreame import cruise
+from pipe_dreame import guard as guard_mod
+from pipe_dreame.guard import Guard
+from pipe_dreame.store import Store
 
 
 def stored(items):

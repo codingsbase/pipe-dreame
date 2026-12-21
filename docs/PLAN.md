@@ -1,4 +1,4 @@
-# mova-local: implementation plan (clean-room, MIT)
+# pipe-dreame: implementation plan (clean-room, MIT)
 
 Source: the four spec files in this folder only. Items marked *inferred* are reasoning, not spec text.
 

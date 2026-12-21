@@ -11,11 +11,11 @@ from test_discovery import BASE, ha_ctx
 import test_gallery
 from test_gallery import JPEG, PHOTO, Ctx, obstacle, put
 
-from mova_local import discovery, gallery, photo_export, photos
-from mova_local.config import ConfigError, load
-from mova_local.discovery import Discovery
-from mova_local.provider import Context
-from mova_local.store import Store
+from pipe_dreame import discovery, gallery, photo_export, photos
+from pipe_dreame.config import ConfigError, load
+from pipe_dreame.discovery import Discovery
+from pipe_dreame.provider import Context
+from pipe_dreame.store import Store
 
 T0 = 1_765_100_000.0  # fixed export clock
 
@@ -58,7 +58,7 @@ def requests(ctx):
 
 def test_options_default_and_validation(tmp_path):
     cfg = load(write(tmp_path, REQUIRED))
-    assert cfg.photo_export is False and cfg.photo_export_dir == "/media/mova/photos"
+    assert cfg.photo_export is False and cfg.photo_export_dir == "/media/dreame/photos"
     cfg = load(write(tmp_path, {**REQUIRED, "photo_export": True, "photo_export_dir": "/media/nas/robot"}))
     assert cfg.photo_export is True and cfg.photo_export_dir == "/media/nas/robot"
     assert load(write(tmp_path, {**REQUIRED, "photo_export_dir": "/media"})).photo_export_dir == "/media"
@@ -107,7 +107,7 @@ def test_a_taken_name_is_never_overwritten(tmp_path):
 def test_ledgered_but_not_cached_is_skipped_without_a_call_and_logged_once(tmp_path, caplog):
     ex, ctx, store = make(tmp_path, [ob(PHOTO), ob(PET, kind="158")])
     store.ledger_add(PHOTO)
-    caplog.set_level(logging.INFO, logger="mova_local.photo_export")
+    caplog.set_level(logging.INFO, logger="pipe_dreame.photo_export")
     assert run_pass(ex, ctx) == 1
     assert [json.loads(c[1]["in"][0]["value"])["name"] for c in requests(ctx)] == [PET]
     ex._pending = True
@@ -164,7 +164,7 @@ def test_unwritable_dir_marks_a_diagnostic_and_requests_nothing(tmp_path, caplog
     blocker = tmp_path / "not-a-dir"
     blocker.write_text("x")
     ex, ctx, _ = make(tmp_path, [ob(PHOTO)], export_dir=blocker / "photos")
-    caplog.set_level(logging.WARNING, logger="mova_local.photo_export")
+    caplog.set_level(logging.WARNING, logger="pipe_dreame.photo_export")
     assert run_pass(ex, ctx) == 0 and ctx.calls == []
     assert ex.status()["error"].startswith("folder: ") and ex._pending is True
     run_pass(ex, ctx)
@@ -256,7 +256,7 @@ def test_the_value_it_waits_for_is_named_and_logged_once(tmp_path, caplog):
     assert photo_export.stale({k: v for k, v in fresh.items() if k != (3, 2)}, 4.0) == "3.2"  # required, absent
     ex, ctx, _ = make(tmp_path, cache=blocked)
     ex.connected_at = lambda: 4.0
-    with caplog.at_level(logging.INFO, logger="mova_local.photo_export"):
+    with caplog.at_level(logging.INFO, logger="pipe_dreame.photo_export"):
         assert ex.due(ctx, 0) is False and ex.due(ctx, 10) is False
     assert ex.status()["waiting_for"] == "4.17"
     assert caplog.text.count("waiting for property 4.17") == 1
@@ -303,11 +303,11 @@ def test_image_and_event_configs_and_image_state(tmp_path):
     photos = SimpleNamespace(last=(JPEG, {"file": "a.jpg", "event_type": "pet"}), events=[])
     d = _discovery(tmp_path, photos)
     configs = d.configs(DID)
-    image = configs[f"homeassistant/image/mova_local_{DID}_last_photo/config"]
+    image = configs[f"homeassistant/image/pipe_dreame_{DID}_last_photo/config"]
     assert image["name"] == "Last photo" and image["content_type"] == "image/jpeg"
     assert image["image_topic"] == f"{BASE}/image/last_photo/image"
     assert image["default_entity_id"] == "image.mova_v50_last_photo"
-    event = configs[f"homeassistant/event/mova_local_{DID}_photo/config"]
+    event = configs[f"homeassistant/event/pipe_dreame_{DID}_photo/config"]
     assert event["name"] == "Photo" and event["event_types"] == ["pet", "obstacle", "album"]
     assert event["state_topic"] == f"{BASE}/event/photo/event"
     states = d.states(DID)
@@ -325,7 +325,7 @@ def test_event_is_published_once_and_not_retained(tls_files, tmp_path, monkeypat
         async with ha_ctx(tls_files, tmp_path, device_name="MOVA V50", discovery_set="all", photo_export=True,
                           photo_export_dir=str(tmp_path / "media")) as (ha, (app, c, a, b)):
             topic = f"{BASE}/event/photo/event"
-            await ha.until(lambda: f"homeassistant/event/mova_local_{DID}_photo/config" in ha.retained)
+            await ha.until(lambda: f"homeassistant/event/pipe_dreame_{DID}_photo/config" in ha.retained)
             app.photo_export.events.append({"event_type": "pet", "type": 158, "file": "x.jpg"})
             await ha.until(lambda: any(p.topic == topic for p in ha.pubs))
             await asyncio.sleep(0.2)
@@ -403,7 +403,7 @@ def test_photos_wait_starts_when_the_request_holds_the_lock(tmp_path, monkeypatc
 def test_names_photos_rejects_are_skipped_and_logged_once(tmp_path, caplog):
     ex, ctx, _ = make(tmp_path, [ob("//data/record/ai_image/5.jpg"), ob("/data/record/ai_image/bad name.jpg"),
                                  ob(PHOTO)])
-    caplog.set_level(logging.INFO, logger="mova_local.photo_export")
+    caplog.set_level(logging.INFO, logger="pipe_dreame.photo_export")
     assert run_pass(ex, ctx) == 1 and len(requests(ctx)) == 1
     ex._pending = True
     run_pass(ex, ctx)

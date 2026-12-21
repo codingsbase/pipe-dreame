@@ -13,12 +13,12 @@ import pytest
 from test_camera_pin import INGRESS, NEW, OLD, h, hit
 from test_cloud_api import run
 
-from mova_local import camera, onboard, say, web
-from mova_local.broker import RobotOffline
-from mova_local.config import Config
-from mova_local.guard import INTERNAL, Denied, Guard
-from mova_local.robot import RobotError
-from mova_local.store import Store
+from pipe_dreame import camera, onboard, say, web
+from pipe_dreame.broker import RobotOffline
+from pipe_dreame.config import Config
+from pipe_dreame.guard import INTERNAL, Denied, Guard
+from pipe_dreame.robot import RobotError
+from pipe_dreame.store import Store
 
 NO_PIN = "camera_no_pin"
 NAMES = {h(OLD): "old", h(NEW): "new"}
@@ -986,7 +986,7 @@ def test_set_route_reports_what_did_not_work(tmp_path, kw, outcome, stored):
 def test_routes_through_the_web_listener(tmp_path, monkeypatch):
     from conftest import http_request
 
-    from mova_local import httpd
+    from pipe_dreame import httpd
 
     async def post(port, path, body):
         status, _, data = await http_request(port, "POST", path, json.dumps(body).encode(),

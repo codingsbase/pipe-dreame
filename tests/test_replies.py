@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from mova_local import replies
+from pipe_dreame import replies
 
 
 def pin(value, piid=1102, **top):
@@ -55,7 +55,7 @@ def test_map_edit_reply(out, expected):
     {"code": 0}, {"code": 0, "out": []}, {"code": 0, "out": [{"piid": 4, "value": 1}]}, None, [], {"out": "x"},
 ])
 def test_map_edit_reply_unconfirmed(result, caplog):
-    caplog.set_level("INFO", logger="mova_local.replies")
+    caplog.set_level("INFO", logger="pipe_dreame.replies")
     assert replies.map_edit_reply(result)[0] == replies.UNCONFIRMED
     assert [r.getMessage() for r in caplog.records] == ["map edit reply unconfirmed"]
 

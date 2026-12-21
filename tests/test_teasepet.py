@@ -5,9 +5,9 @@ import json
 import pytest
 from test_cloud_api import run
 
-from mova_local import camera, teasepet
-from mova_local.guard import INTERNAL, Guard
-from mova_local.store import Store
+from pipe_dreame import camera, teasepet
+from pipe_dreame.guard import INTERNAL, Guard
+from pipe_dreame.store import Store
 
 AI = (4, 22)
 FILL = (10001, 9)
@@ -155,14 +155,14 @@ def test_fill_light_sends_nothing_without_a_viewer(tmp_path):
 def test_providers_pass_the_seam(tmp_path):
     from test_seams import BASE, DID, _disc
 
-    from mova_local import settings
+    from pipe_dreame import settings
     cam = camera.Camera(None, Store(tmp_path), "")
     cam.viewers, cam._rt = 1, ("ab12", {})
     d = _disc(tmp_path, settings.Settings(), teasepet.TeasePet(), camera.FillLight(cam))
     d.robot.cache.update({AI: (799, 0), FILL: ("60", 0)})
     topics = d.configs(DID)
-    mine = [f"button/mova_local_{DID}_shadow_tease_pet_{n}" for n in teasepet.SOUNDS] + [
-        f"number/mova_local_{DID}_shadow_video_fill_light", f"switch/mova_local_{DID}_shadow_video_fill_light_auto"]
+    mine = [f"button/pipe_dreame_{DID}_shadow_tease_pet_{n}" for n in teasepet.SOUNDS] + [
+        f"number/pipe_dreame_{DID}_shadow_video_fill_light", f"switch/pipe_dreame_{DID}_shadow_video_fill_light_auto"]
     assert all(f"homeassistant/{m}/config" in topics for m in mine)
     routes = d.routes(DID)
     assert f"{BASE}/button/tease_pet_meow/press" in routes and f"{BASE}/number/video_fill_light/set" in routes

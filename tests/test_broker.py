@@ -6,8 +6,8 @@ import ssl
 import pytest
 from conftest import DID, MODEL, UID, Client, client_ssl, running
 
-from mova_local import mqtt_codec as m
-from mova_local.broker import Broker, RobotOffline, _peer_ip, tls_context, topic_label, topic_matches
+from pipe_dreame import mqtt_codec as m
+from pipe_dreame.broker import Broker, RobotOffline, _peer_ip, tls_context, topic_label, topic_matches
 
 ROBOT = f"device_{DID}"
 CTRL, RESULT = f"/ctrl/{DID}/", f"/result/{DID}/"
@@ -251,7 +251,7 @@ def test_logs_hide_did_and_uid(tls_files, caplog):
             await robot.publish(STATUS, b"{}")
             assert b.clients()[0]["subscriptions"] == ["/ctrl/...", "/result/..."]
             assert DID not in json.dumps(b.clients())
-    with caplog.at_level(logging.DEBUG, logger="mova_local"):
+    with caplog.at_level(logging.DEBUG, logger="pipe_dreame"):
         run(go())
     text = caplog.text
     assert "robot online" in text  # positive control: the log was captured
@@ -316,7 +316,7 @@ def test_counts_tcp_accepted_and_failed_handshakes(tls_files):
 
 
 def test_handshake_timeout_counts_as_failed(tls_files, monkeypatch):
-    from mova_local import broker as broker_mod
+    from pipe_dreame import broker as broker_mod
     monkeypatch.setattr(broker_mod, "HANDSHAKE_TIMEOUT", 0.2)
 
     async def go():

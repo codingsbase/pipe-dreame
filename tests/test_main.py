@@ -5,7 +5,7 @@ import os
 import signal
 from types import SimpleNamespace
 
-from mova_local import __main__ as entry
+from pipe_dreame import __main__ as entry
 
 
 def test_sigterm_runs_stop(monkeypatch):
@@ -41,12 +41,12 @@ import json  # noqa: E402
 import pytest  # noqa: E402
 from conftest import DID, Client, http_request  # noqa: E402
 
-from mova_local import commands, discovery, gallery, hub, mapdata, mapedit, onboard, preflight, rooms  # noqa: E402
-from mova_local import camera, cruise, extras, settings, shortcuts, station, takephoto, tasks, teasepet, web  # noqa: E402,E501
-from mova_local.config import Config  # noqa: E402
-from mova_local.frames import Frame, encode  # noqa: E402
-from mova_local.ui import map as map_page  # noqa: E402
-from mova_local.ui import setup as setup_page  # noqa: E402
+from pipe_dreame import commands, discovery, gallery, hub, mapdata, mapedit, onboard, preflight, rooms  # noqa: E402
+from pipe_dreame import camera, cruise, extras, settings, shortcuts, station, takephoto, tasks, teasepet, web  # noqa: E402,E501
+from pipe_dreame.config import Config  # noqa: E402
+from pipe_dreame.frames import Frame, encode  # noqa: E402
+from pipe_dreame.ui import map as map_page  # noqa: E402
+from pipe_dreame.ui import setup as setup_page  # noqa: E402
 
 ADV = "192.0.2.10"  # RFC 5737
 PK, DN = "PKEYPLACE1", "dnplace01"
@@ -76,6 +76,7 @@ class FakeHub:
         self.status = hub.Status("running", True, "real-time video on")
         self.broker = hub.TxBroker(cfg.product_key, cfg.device_name)
         self.gw = None  # the gateway listener (hub_gateway); none here
+        self.stun = None  # the STUN listener (Dreame's xp2p_from_stun reads it)
 
     async def stop(self):
         self.log.append(("hub stop", self.cfg.device_ip))
@@ -124,25 +125,25 @@ def test_bind_table_host_network_and_test_host(monkeypatch):
 
 
 def test_dns_names():
-    names = entry.dns_names(wcfg())
-    assert names == ["20000.mt.eu.iot.mova-tech.com"]
+    names = entry.dns_names(wcfg())  # Dreame is the default vendor
+    assert names == ["10000.mt.eu.iot.dreame.tech"]
     names = entry.dns_names(wcfg(hub=True, tx_product_key=PK, integration_api=True))
-    assert "eu.iot.mova-tech.com" in names and f"{PK.lower()}.ap-bangkok.iothub.tencentdevices.com" in names
+    assert "eu.iot.dreame.tech" in names and f"{PK.lower()}.ap-bangkok.iothub.tencentdevices.com" in names
     assert set(entry.STUN_NAMES) <= set(names) and entry.GATEWAY_NAME in names and len(names) == len(set(names))
 
 
-def test_dns_names_dreame():
-    assert entry.dns_names(wcfg(vendor="dreame")) == ["10000.mt.eu.iot.dreame.tech"]
-    assert "eu.iot.dreame.tech" in entry.dns_names(wcfg(vendor="dreame", integration_api=True))
+def test_dns_names_mova():
+    assert entry.dns_names(wcfg(vendor="mova")) == ["20000.mt.eu.iot.mova-tech.com"]
+    assert "eu.iot.mova-tech.com" in entry.dns_names(wcfg(vendor="mova", integration_api=True))
 
 
 def test_dns_overrides_give_the_api_name_integration_host():
     assert entry.dns_overrides(wcfg(integration_api=True)) == {}
     assert entry.dns_overrides(wcfg(integration_host="198.51.100.5")) == {}  # no API, no API name
     assert entry.dns_overrides(wcfg(integration_api=True, integration_host="198.51.100.5")) == {
-        "eu.iot.mova-tech.com": "198.51.100.5"}
-    assert entry.dns_overrides(wcfg(vendor="dreame", integration_api=True, integration_host="198.51.100.5")) == {
         "eu.iot.dreame.tech": "198.51.100.5"}
+    assert entry.dns_overrides(wcfg(vendor="mova", integration_api=True, integration_host="198.51.100.5")) == {
+        "eu.iot.mova-tech.com": "198.51.100.5"}
 
 
 def test_primary_ipv4_from_supervisor_network_info():
@@ -344,7 +345,7 @@ def test_phase3_providers_wired(tls_files, tmp_path):
 
 def test_extras_map_id_default_answers_409_without_wiring(tmp_path):
     """Negative control for the wiring test: an Extras left with its default map_id refuses room schedules."""
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     ex = extras.Extras(SimpleNamespace(cache={}), Store(tmp_path), rooms=lambda: [1])
     body = {"time": "03:00", "days": [], "enabled": False, "kind": "rooms",
             "rooms": [{"room": 1, "times": 1, "route": 1, "suction": 1, "clean_type": 0, "water": 20}]}
@@ -372,7 +373,7 @@ def test_map_destructive_feeds_mapedit(tls_files, tmp_path):
 
 def test_room_and_map_edit_journals_are_apart(tmp_path):
     assert rooms.JOURNAL != mapedit.JOURNAL  # F5 undo would take an F6 line ("kind", no "id") as its newest edit
-    from mova_local.store import Store
+    from pipe_dreame.store import Store
     store = Store(tmp_path)
     (tmp_path / rooms.JOURNAL).write_text(json.dumps({"time": 1, "kind": "nsm", "payload": {}, "inverse": {}}) + "\n")
     edit = mapedit.MapEdit(None, store, None, lambda: None, lambda: None, ADV, 19980)

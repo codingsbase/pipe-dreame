@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from mova_local import frames, mapprobe
+from pipe_dreame import frames, mapprobe
 from test_mapimg import A_ID, B_ID, make_frame, seg_inf_default
 
 SECRETS = ["SENTINELVALUE", "SENTINELNAME", "SENTINELPATH", "SENTINELMAPNAME"]

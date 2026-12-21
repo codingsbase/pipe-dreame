@@ -14,15 +14,15 @@ from pathlib import Path
 import flv_tags
 import pytest
 
-from mova_local import camera, mqtt_codec as m
-import mova_local.hub as hubpkg
-from mova_local.hub import HubConfig, HubConfigError, decode_secret, load, read_secret, start_embedded, stun
-from mova_local.hub import flv as flvmod
-from mova_local.hub import flv_fanout
-from mova_local.hub import talk as talkmod
-from mova_local.hub.mqtt import find_xp2p, psk_context, psk_selftest
-from mova_local.hub.xnet import client as xclient
-from mova_local.hub.xnet import info as xinfo
+from pipe_dreame import camera, mqtt_codec as m
+import pipe_dreame.hub as hubpkg
+from pipe_dreame.hub import HubConfig, HubConfigError, decode_secret, load, read_secret, start_embedded, stun
+from pipe_dreame.hub import flv as flvmod
+from pipe_dreame.hub import flv_fanout
+from pipe_dreame.hub import talk as talkmod
+from pipe_dreame.hub.mqtt import find_xp2p, psk_context, psk_selftest
+from pipe_dreame.hub.xnet import client as xclient
+from pipe_dreame.hub.xnet import info as xinfo
 
 pytestmark = pytest.mark.skipif(not hasattr(ssl.SSLContext, "set_psk_server_callback"),
                                 reason="TLS-PSK needs Python 3.13+")
@@ -758,7 +758,7 @@ def test_hub_options(tmp_path, hub_files):
 
 
 def test_live_flv_with_our_own_client(tmp_path, hub_files, monkeypatch):
-    """The hub runs python -m mova_local.hub.xnet pull against a fake device behind its own agent."""
+    """The hub runs python -m pipe_dreame.hub.xnet pull against a fake device behind its own agent."""
     sys.path.insert(0, str(Path(__file__).parent))
     from xnet_device import Device
     monkeypatch.setattr(stun, "LAN", stun.LAN + (ipaddress.ip_network("127.0.0.0/8"),))
@@ -1102,7 +1102,7 @@ def test_a_part_that_cannot_bind_stops_the_others(tmp_path, hub_files):
 
 
 def test_standalone_entry_exits_non_zero_when_the_hub_fails(tmp_path, hub_files, monkeypatch):
-    from mova_local.hub import __main__ as hubmain
+    from pipe_dreame.hub import __main__ as hubmain
     monkeypatch.setattr(hubpkg, "psk_context", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("no PSK")))
     opts = write_opts(tmp_path, product_key=PK, device_name=DN, device_secret_file=str(hub_files),
                       stun_ips=["127.0.0.1"])  # nothing binds: the self-test fails first

@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 from conftest import DID, MODEL, UID, Client, client_ssl, http_request
 
-from mova_local import mqtt_codec as m
-from mova_local.cloud_api import CloudApi
-from mova_local.__main__ import start, stop
-from mova_local.config import Config
+from pipe_dreame import mqtt_codec as m
+from pipe_dreame.cloud_api import CloudApi
+from pipe_dreame.__main__ import start, stop
+from pipe_dreame.config import Config
 
 CTRL, RESULT = f"/ctrl/{DID}/", f"/result/{DID}/"
 ROBOT_STATUS = f"/status/{DID}/{UID}/{MODEL}/eu/"  # the robot keeps its old uid
@@ -209,7 +209,7 @@ def test_send_command_duplicates_reach_the_robot_once(tls_files, tmp_path):
 
 
 def test_send_command_timeout_is_kept_too(tls_files, tmp_path, monkeypatch):
-    from mova_local import cloud_api
+    from pipe_dreame import cloud_api
     monkeypatch.setattr(cloud_api, "RELAY_TIMEOUT", 0.1)
 
     async def go():

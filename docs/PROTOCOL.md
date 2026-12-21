@@ -1,7 +1,8 @@
-# mova-local: robot-side protocol (clean-room spec)
+# pipe-dreame: robot-side protocol (clean-room spec)
 
-Target robot: MOVA V50 Ultra, model `mova.vacuum.r2582a`, firmware `4.3.9_4676`.
-Goal: a Home Assistant add-on that stands in for the MOV vendor cloud. This file covers the robot side: DNS, MQTT broker, robot queries, the upload server and map files.
+Default target: Dreame robot vacuums (`vendor: dreame`, model `dreame.vacuum.r2449a` as shipped default, broker port `19973`).
+Upstream's reference robot: MOVA V50 Ultra, model `mova.vacuum.r2582a`, firmware `4.3.9_4676` (`vendor: mova`, port `19974`).
+Goal: a Home Assistant add-on that stands in for the vendor cloud. This file covers the robot side: DNS, MQTT broker, robot queries, the upload server and map files.
 Companion files: `HA-INTEGRATION.md` (cloud API for the HA integration), `VIDEO.md` (camera), `RULES.md` (hard rules, config options, entities).
 
 ## 0. How to read this spec
@@ -18,18 +19,18 @@ Companion files: `HA-INTEGRATION.md` (cloud API for the HA integration), `VIDEO.
 - "The reference": an earlier local-cloud implementation this spec was checked against. Its behaviour is described where it matters; its code is not used.
 
 ### Placeholders
-`<DID>` robot device id (decimal). `<OLD_UID>` the account uid the robot was bound to in the vendor cloud. `<UID>` the uid the add-on presents to the integration (default empty). `<MODEL>` = `mova.vacuum.r2582a`. `<REGION>` = `eu`. `<HA_IP>` the IP of the HA host reachable by the robot. `<HUB_IP>` the host of the local Tencent hub (VIDEO.md). `<SHARD>` the numeric MQTT shard in the robot's broker name.
+`<DID>` robot device id (decimal). `<OLD_UID>` the account uid the robot was bound to in the vendor cloud. `<UID>` the uid the add-on presents to the integration (default empty). `<MODEL>` = `dreame.vacuum.r2449a` by default (`mova.vacuum.r2582a` on the upstream reference robot). `<REGION>` = `eu`. `<HA_IP>` the IP of the HA host reachable by the robot. `<HUB_IP>` the host of the local Tencent hub (VIDEO.md). `<SHARD>` the numeric MQTT shard in the robot's broker name (`10000` Dreame, `20000` MOVA).
 
 ## 1. DNS names to point at the add-on
 
-Local DNS overrides (exact names, no wildcards needed). Only rewrite the names of the robot's vendor (option `vendor`). Never rewrite `eu.iot.dreame.tech` when another Dreame device in the house still uses the real Dreame cloud [unverified].
+Local DNS overrides (exact names, no wildcards needed). Only rewrite the names of the robot's vendor (option `vendor`, default `dreame`). Do not rewrite `eu.iot.dreame.tech` when another Dreame device in the house still uses the real Dreame cloud, nor `eu.iot.mova-tech.com` for a MOVA device [unverified].
 
 | Name | Points to | Used by | Port | Evidence |
 |---|---|---|---|---|
-| `<SHARD>.mt.<REGION>.iot.mova-tech.com` (seen: shard `20000`) | `<HA_IP>` | robot MQTT | 19974 (TLS) | [unverified] |
-| `<REGION>.iot.mova-tech.com` | `<HA_IP>` | HA integration HTTP API (account type MOVA) | 13267 (TLS) | [observed] |
-| `<SHARD>.mt.<REGION>.iot.dreame.tech` (seen: shard `10000`) | `<HA_IP>` | robot MQTT, Dreame | 19973 (TLS) | [observed] on `dreame.vacuum.r9419h`, `dreame.vacuum.r9434j` |
+| `<SHARD>.mt.<REGION>.iot.dreame.tech` (seen: shard `10000`) | `<HA_IP>` | robot MQTT, Dreame (default) | 19973 (TLS) | [observed] on `dreame.vacuum.r9419h`, `dreame.vacuum.r9434j` |
 | `<REGION>.iot.dreame.tech` | `<HA_IP>` | HA integration HTTP API (account type Dreame) | 13267 (TLS) | [observed] |
+| `<SHARD>.mt.<REGION>.iot.mova-tech.com` (seen: shard `20000`) | `<HA_IP>` | robot MQTT, MOVA (`vendor: mova`) | 19974 (TLS) | [unverified] |
+| `<REGION>.iot.mova-tech.com` | `<HA_IP>` | HA integration HTTP API (account type MOVA) | 13267 (TLS) | [observed] |
 | Tencent names (only for real-time video) | `<HUB_IP>` | robot's Tencent SDK | 8883, UDP 20002, 443 | see VIDEO.md §4 |
 
 Notes:
@@ -42,7 +43,7 @@ Notes:
 
 | Port | Proto | Who connects | Purpose |
 |---|---|---|---|
-| 19974 | TCP, TLS | robot and HA integration | robot MQTT broker (§4). The reference listens on 19973 inside the container (its `config.yaml` declares 19973:19973 [observed]); host port 19974 was mapped to it by hand through the Supervisor [unverified]. A plain 19974 listener is simpler. |
+| 19973 | TCP, TLS | robot and HA integration | robot MQTT broker (§4), default for Dreame. The reference listens on 19973 inside the container (its `config.yaml` declares 19973:19973 [observed]). MOVA robots dial 19974 instead (`broker_port: 19974`). |
 | 13267 | TCP, TLS (HTTPS) | HA integration | cloud HTTP API (HA-INTEGRATION.md) |
 | 19980 | TCP, plain HTTP | robot | upload server (§6), default |
 | 8443 | TCP, TLS | robot | upload server, HTTPS variant (robot rejects our cert there, §3) |

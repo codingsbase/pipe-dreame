@@ -1,8 +1,8 @@
 # Kept flat (one "key: value" per line, values quoted) so tests/test_addon_packaging.py can read it without a YAML library.
-name: "MOVA Local"
-version: "0.3.20"
-slug: "mova_local"
-description: "Local stand-in for the MOVA cloud: robot MQTT broker, uploads, real-time video hub and a setup page"
+name: "Pipe Dreame"
+version: "0.4.0"
+slug: "pipe_dreame"
+description: "Local stand-in for the Dreame cloud: robot MQTT broker, uploads, real-time video hub and a setup page"
 arch:
   - "aarch64"
   - "amd64"
@@ -26,7 +26,7 @@ tmpfs: true
 # TLS chain and key are user-supplied files under /ssl (PLAN 6)
 map:
   - "ssl:ro"
-  # voice packs and their catalogue: /share/mova-voices (EXTRAS §5.1)
+  # voice packs and their catalogue: /share/dreame-voices (EXTRAS §5.1)
   - "share:ro"
   # photo_export writes the robot's photos under /media (Home Assistant's media folder or a network share there)
   - "media:rw"
@@ -38,14 +38,14 @@ options:
   tls_key_file: ""
   device_id: ""
   device_uid: ""
-  device_model: "mova.vacuum.r2582a"
+  device_model: "dreame.vacuum.r2449a"
   region: "eu"
-  vendor: "mova"
-  device_name: "MOVA V50 Ultra"
+  vendor: "dreame"
+  device_name: "Dreame X40 Ultra"
   mac: ""
   device_ip: ""
   extra_robots: ""
-  broker_port: 19974
+  broker_port: 19973
   api_port: 13267
   upload_http_port: 19980
   web_port: 8099
@@ -65,7 +65,7 @@ options:
   map_layout: ""
   obstacle_photos: true
   photo_export: false
-  photo_export_dir: "/media/mova/photos"
+  photo_export_dir: "/media/dreame/photos"
   album_export: false
   robot_firmware: ""
   album_iv: ""
@@ -95,7 +95,7 @@ schema:
   device_uid: "str?"
   device_model: "str"
   region: "str"
-  vendor: "list(mova|dreame)"
+  vendor: "list(dreame|mova)"
   device_name: "str"
   mac: "str?"
   device_ip: "str?"

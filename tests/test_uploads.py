@@ -7,9 +7,9 @@ import pytest
 from conftest import DID, MODEL, UID, http_request
 from test_cloud_api import api, app_ctx, dumps, run
 
-from mova_local import mqtt_codec as m
-from mova_local.config import Config
-from mova_local.queries import reply_for
+from pipe_dreame import mqtt_codec as m
+from pipe_dreame.config import Config
+from pipe_dreame.queries import reply_for
 
 NOW = 1_800_000_000.5
 CFG = Config(advertise_host="192.0.2.10", tls_cert_file="unused", tls_key_file="unused")
@@ -241,8 +241,8 @@ class _Put:
 
 
 def test_uploads_only_from_device_ip(tmp_path):
-    from mova_local.store import Store
-    from mova_local.uploads import Uploads
+    from pipe_dreame.store import Store
+    from pipe_dreame.uploads import Uploads
     target = tmp_path / "uploads/camera/x.jpg"
 
     async def go():
@@ -262,9 +262,9 @@ def test_uploads_only_from_device_ip(tmp_path):
 
 
 def test_uploads_from_anyone_without_device_ip_warn_once(tmp_path, caplog):
-    from mova_local import httpd
-    from mova_local.store import Store
-    from mova_local.uploads import Uploads, serve
+    from pipe_dreame import httpd
+    from pipe_dreame.store import Store
+    from pipe_dreame.uploads import Uploads, serve
 
     async def go():
         u = Uploads(Store(tmp_path))
@@ -277,7 +277,7 @@ def test_uploads_from_anyone_without_device_ip_warn_once(tmp_path, caplog):
                 assert (await put(port, "/upload/camera/y.jpg", b"y"))[0] == want
             finally:
                 await httpd.stop(server)
-    with caplog.at_level("WARNING", logger="mova_local.uploads"):
+    with caplog.at_level("WARNING", logger="pipe_dreame.uploads"):
         run(go())
     assert sum("device_ip not set" in r.getMessage() for r in caplog.records) == 1
 
@@ -285,7 +285,7 @@ def test_uploads_from_anyone_without_device_ip_warn_once(tmp_path, caplog):
 def test_router_sends_each_robot_to_its_own_handler():
     import asyncio
     from types import SimpleNamespace
-    from mova_local.uploads import Router
+    from pipe_dreame.uploads import Router
 
     class H:
         def __init__(self, name, ip):

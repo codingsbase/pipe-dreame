@@ -13,9 +13,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from mova_local import album
-from mova_local.guard import ALBUM_PWD, INTERNAL, Denied, Guard
-from mova_local.store import ALBUM_HALTED, PWD_PROVEN, QUARANTINE, Store
+from pipe_dreame import album
+from pipe_dreame.guard import ALBUM_PWD, INTERNAL, Denied, Guard
+from pipe_dreame.store import ALBUM_HALTED, PWD_PROVEN, QUARANTINE, Store
 
 pytestmark = pytest.mark.skipif(album.openssl_path() is None, reason="needs the openssl CLI")
 
@@ -267,7 +267,7 @@ def test_without_album_iv_nothing_is_asked(tmp_path, iv):
 def test_album_iv_option(tmp_path, caplog):
     from test_config import REQUIRED, write
 
-    from mova_local.config import ConfigError, load
+    from pipe_dreame.config import ConfigError, load
     assert load(write(tmp_path, REQUIRED)).album_iv == ""
     cfg = load(write(tmp_path, {**REQUIRED, "album_iv": IV_HEX}))
     assert cfg.album_iv == IV_HEX and IV_HEX not in repr(cfg)  # a secret option: never in repr or logs
@@ -529,7 +529,7 @@ def test_debug_route(tmp_path):
 def test_option_default_and_type(tmp_path):
     from test_config import REQUIRED, write
 
-    from mova_local.config import ConfigError, load
+    from pipe_dreame.config import ConfigError, load
     assert load(write(tmp_path, REQUIRED)).album_export is False
     assert load(write(tmp_path, {**REQUIRED, "album_export": True})).album_export is True
     with pytest.raises(ConfigError):
@@ -595,7 +595,7 @@ def test_a_passing_openssl_failure_is_retried_from_quarantine(tmp_path, monkeypa
 
 
 def test_after_robot_offline_the_pwd_stays_for_a_late_arrival(tmp_path):
-    from mova_local.broker import RobotOffline
+    from pipe_dreame.broker import RobotOffline
     ex, robot, ctx, store = make(tmp_path, dict(ALBUM))
     real = robot.call
 
