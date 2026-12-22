@@ -486,6 +486,16 @@ def test_status_reads_the_vendor_from_the_cache(tmp_path):
     run(go())
 
 
+def test_status_carries_the_boot_id(tmp_path):
+    """The setup page tells a restart by this value: the same within one add-on start, never empty."""
+    async def go():
+        _, ob = setup(tmp_path)
+        _, a, _ = await hit(ob, None, "GET", "/api/setup/status")
+        _, b, _ = await hit(ob, None, "GET", "/api/setup/status")
+        assert isinstance(a["boot"], str) and len(a["boot"]) >= 8 and a["boot"] == b["boot"] == onboard.BOOT
+    run(go())
+
+
 def test_a_switch_with_no_vendor_read_is_not_called_taken(tmp_path, monkeypatch):
     async def go():
         monkeypatch.setattr(onboard, "SWITCH_WAIT", 0.1)

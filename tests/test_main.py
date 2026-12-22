@@ -505,9 +505,13 @@ def test_preflight_route_runs_at_most_every_10_s(tls_files, tmp_path, monkeypatc
             assert len(runs) == 1 and runs[0].broker_stats is not None and runs[0].hub is None
             await http_request(port, "GET", "/api/setup/preflight", tls=False)
             assert len(runs) == 1  # cached for 10 s
+            status, _, body = await http_request(port, "GET", "/api/setup/preflight?fresh=1", tls=False)
+            assert status == 200 and json.loads(body)["ok"] is True and len(runs) == 2  # a recheck bypasses the cache
+            await http_request(port, "GET", "/api/setup/preflight", tls=False)
+            assert len(runs) == 2  # and becomes the cached result
             app.setup_routes.at -= entry.PREFLIGHT_PERIOD
             await http_request(port, "GET", "/api/setup/preflight", tls=False)
-            assert len(runs) == 2
+            assert len(runs) == 3
             monkeypatch.setattr(web, "INGRESS_PEERS", {"172.30.32.2"})
             assert (await http_request(port, "GET", "/api/setup/preflight", tls=False))[0] == 403  # loopback
         finally:

@@ -1,0 +1,100 @@
+// Drives the setup page's own script (setup.js) in a minimal fake DOM: generate (5b) -> restart (5c) -> rechecks ->
+// switch gate (5d). Run by tests/test_ui_setup.py with node; prints one JSON object on stdout.
+const fs = require("fs");
+const vm = require("vm");
+
+const JS = fs.readFileSync(process.argv[2], "utf8");
+
+function makeElement(id) {
+  return {
+    id, textContent: "", hidden: false, disabled: false, value: "", checked: false, className: "", files: [],
+    listeners: {},
+    addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+    replaceChildren() {}, append() {}, click() {}, remove() {}, setAttribute() {}, getAttribute() { return null; },
+  };
+}
+
+const els = new Map();
+const document = {
+  listeners: {},
+  getElementById(id) { if (!els.has(id)) els.set(id, makeElement(id)); return els.get(id); },
+  createElement() { return makeElement(""); },
+  addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
+  body: { append() {} },
+};
+
+const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0 };
+const calls = [];
+const LICENCE_DNS = { id: "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", ok: true,
+                      detail: { name: "abcdefghij.ap-bangkok.iothub.tencentdevices.com" } };
+const ROBOT_DNS = { id: "dns:10000.mt.eu.iot.dreame.tech", ok: true, detail: { name: "10000.mt.eu.iot.dreame.tech" } };
+const PSK = { id: "python_psk", ok: true };
+const ROBOT_OK = { id: "robot", ok: true, message: "the robot is connected" };
+const ROBOT_BAD = { id: "robot", ok: false, outcome: "no_connection", message: "no connection from the robot" };
+
+function checks() {
+  if (state.phase === "loaded" || state.phase === "generated") return [ROBOT_DNS, PSK, ROBOT_OK];  // no licence DNS yet
+  return [ROBOT_DNS, LICENCE_DNS, PSK, state.robotOk ? ROBOT_OK : ROBOT_BAD];
+}
+
+const statusBody = () => ({ ok: true, boot: state.boot,
+  licence: { backup: true, backup_fields: ["vendor"], backup_vendor: "ali", generated: true,
+             tx_product_key: "ABCDEFGHIJ", from_options: false, active: null, robot_vendor: null, taken: null,
+             download_pending: false },
+  settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", camera_pin_set: true, source: {} },
+  certificate: { set: true, source: "setup" },
+  camera: { wired: true, pin_state: null, pin_pending: false, pin_change: false, pin_remove: false } });
+
+let virtual = 1000000;  // fake clock: timers advance it at once, so the page's waits finish instantly
+async function fetchMock(path, opts) {
+  calls.push((opts.method || "GET") + " " + path);
+  const ok = (data) => ({ status: 200, ok: true, json: async () => data });
+  if (path === "api/setup/status") {
+    if (state.downProbes > 0) { state.downProbes -= 1; throw new Error("connection refused"); }
+    return ok(statusBody());
+  }
+  if (path.startsWith("api/setup/preflight")) return ok({ ok: true, checks: checks(), dns_names: [], dns_overrides: {} });
+  if (path === "api/setup/restart") {
+    state.phase = "restarted"; state.robotOk = false; state.boot = "boot-2"; state.downProbes = 1;
+    return ok({ ok: true, restarting: true });
+  }
+  if (path === "api/setup/licence/generate") { state.phase = "generated"; return ok({ ok: true, tx_product_key: "ABCDEFGHIJ", restart: true }); }
+  if (path === "api/setup/licence/switch") return ok({ ok: true, sent: true, taken: true, robot_vendor: "tx" });
+  return { status: 404, ok: false, json: async () => ({ ok: false, error: "not found" }) };
+}
+
+const ctx = {
+  document, console, fetch: fetchMock, Date: { now: () => virtual },
+  URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
+  setTimeout(fn, ms) { virtual += ms || 0; fn(); return 0; },
+  Promise, JSON, Math, String, Number, Array, Object, Boolean, Error,
+};
+vm.createContext(ctx);
+vm.runInContext(JS, ctx);
+
+(async () => {
+  await document.listeners["DOMContentLoaded"][0]();
+  const el = (id) => document.getElementById(id);
+  const S = (expr) => vm.runInContext(expr, ctx);
+  const gate = () => { S("gate()"); return { text: el("switch-gate").textContent, disabled: el("btn-switch").disabled }; };
+  el("in-switch").value = "SWITCH";
+  const out = { loaded: gate() };
+  await el("btn-generate").listeners.click[0]();
+  out.generated = { ...gate(), restartPending: S("S.restartPending"), bannerHidden: el("restart-banner").hidden };
+  await el("btn-restart").listeners.click[0]();
+  out.afterRestart = { ...gate(), robotOk: state.robotOk, boot: S("S.boot"), restartPending: S("S.restartPending"),
+                       freshCalls: calls.filter(c => c.includes("preflight?fresh=1")).length };
+  state.robotOk = true;
+  const before = calls.length;
+  await el("btn-preflight").listeners.click[0]();
+  out.recheck = { ...gate(), freshRequested: calls.slice(before).some(c => c.includes("preflight?fresh=1")) };
+  // a restart done outside the page (Home Assistant's add-on page): restartPending set, boot changes, recheck
+  S('S.restartPending = true; S.boot = "boot-2";');
+  state.boot = "boot-3";
+  await el("btn-preflight").listeners.click[0]();
+  out.externalRestart = { ...gate(), restartPending: S("S.restartPending"), bannerHidden: el("restart-banner").hidden };
+  const beforeSwitch = calls.length;
+  await el("btn-switch").listeners.click[0]();
+  out.switchPosted = calls.slice(beforeSwitch).some(c => c.startsWith("POST api/setup/licence/switch"));
+  process.stdout.write(JSON.stringify(out));
+})().catch(e => { console.error(e); process.exit(1); });

@@ -73,7 +73,9 @@ Leave the port options at their defaults.
 
 ## The add-on's pages
 
-Open Web UI on the add-on shows the setup page. It checks the certificate, ports, DNS names, the MQTT broker, the robot and real-time video, and says what to fix. From there, the map page shows the live map and the saved maps, and handles room names, no-go zones, cleaning order, undo, map backups and (with `map_destructive` on) the edits that replace a map. With `camera_pin_change` on, the setup page also changes the camera PIN.
+Open Web UI on the add-on shows the setup page. It checks the certificate, ports, DNS names, the MQTT broker, the robot and real-time video, and says what to fix. "Run the checks again" always runs fresh checks. From there, the map page shows the live map and the saved maps, and handles room names, no-go zones, cleaning order, undo, map backups and (with `map_destructive` on) the edits that replace a map. With `camera_pin_change` on, the setup page also changes the camera PIN.
+
+Step 5 of the setup page (real-time video licence) restarts the add-on between generating and switching the licence. After the restart the page rechecks by itself and waits for the robot to reconnect (up to 3 minutes; the robot may need a moment). The Switch button (5d) opens once a recheck shows that the PSK self-test and the DNS checks for the new licence passed; it does not wait for the robot check, which can still fail while the robot is reconnecting. Pressing Switch still needs the robot connected, docked and idle.
 
 Version 0.3.0 added the other map edits (thresholds, curtains, low-lying areas, carpets, furniture, room type, floor material, the multi-floor setting), per-room settings, shortcuts, cruise schedules and extra Do Not Disturb periods; see `docs/EXTRAS.md` and `docs/PHASE2.md` §A. What was tested on a real robot, and what was not, is listed in the repository README.
 

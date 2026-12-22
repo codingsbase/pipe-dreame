@@ -113,6 +113,7 @@ SWITCH_WAIT, SWITCH_POLL = 10.0, 1.0  # the switch takes effect within 3-6 s (VI
 READ_PERIOD = 10.0
 DOWNLOAD_TTL = 600.0
 VENDORS = ("ali", "tx")  # shown by name; any other vendor shows as "other"
+BOOT = secrets.token_hex(8)  # one per add-on start: the setup page tells a restart by this value (5c recheck)
 
 
 class Unreadable(Exception):
@@ -301,6 +302,7 @@ class Onboard:
             or setup.get("licence_robot_vendor")
         expected = "tx" if active == "generated" else (backup and _vendor(backup)) if active == "backup" else None
         return _ok(
+            boot=BOOT,
             settings={"advertise_host": eff.advertise_host, "device_ip": eff.device_ip, "dns": eff.dns,
                       "camera_pin_set": bool(eff.camera_pin),
                       "source": {g[0]: source(g) for g in GROUPS[:4]}},

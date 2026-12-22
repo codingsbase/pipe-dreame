@@ -14,7 +14,8 @@ Listeners (C3), host network. `host` given (tests) binds every listener there in
 
 Setup routes (peer class "ingress", provider SetupRoutes):
     GET  /api/setup/preflight   {"ok": true, "checks": [Result.as_dict(), ...]} of the last preflight.run_all, run again on request at most
-                                every PREFLIGHT_PERIOD s. Port results of the listeners this process holds come from
+                                every PREFLIGHT_PERIOD s, and always on ?fresh=1 (the page's recheck button and the
+                                recheck after a restart). Port results of the listeners this process holds come from
                                 the check made before they bound (a re-check would read "in_use").
     POST /api/setup/restart     {} -> 200 {"ok": true, "restarting": true}; the Supervisor restarts this add-on a moment
                                 after the answer went out. 503 without SUPERVISOR_TOKEN.
@@ -395,9 +396,10 @@ class SetupRoutes:
         return {}
 
     async def _preflight(self, ctx, req, body):
+        fresh = "fresh=1" in (getattr(req, "query", "") or "").split("&")
         async with self._lock:
             loop = asyncio.get_running_loop()
-            if loop.time() - self.at >= PREFLIGHT_PERIOD:
+            if fresh or loop.time() - self.at >= PREFLIGHT_PERIOD:
                 _, self.results = await run_preflight(self.app)
                 self.at = loop.time()
         return 200, {"ok": True, "checks": self.results, "dns_names": dns_names(self.app.cfg),

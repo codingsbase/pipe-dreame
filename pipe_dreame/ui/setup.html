@@ -127,11 +127,15 @@
 
   <h3>5c. Restart the add-on</h3>
   <p>Required between generate and switch: the hub must run with the new licence before the robot gets it. Then
-     add the new DNS name (step 4) and run the checks (step 1).</p>
+     add the new DNS name (step 4) and run the checks (step 1). After the restart the page rechecks by itself and
+     waits for the robot to reconnect; the robot may need a moment.</p>
   <button type="button" id="btn-restart">Restart the add-on</button>
   <p id="restart-msg" class="msg" aria-live="polite"></p>
 
   <h3>5d. Switch the robot to the new licence</h3>
+  <p>The switch opens once a recheck shows that the PSK self-test and the DNS checks for the new licence have
+     passed, even while the robot is still reconnecting. Pressing Switch needs the robot connected, docked and
+     idle.</p>
   <p id="switch-gate" class="msg"></p>
   <div class="field">
     <label for="in-switch">Type SWITCH to confirm</label>

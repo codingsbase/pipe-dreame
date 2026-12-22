@@ -52,19 +52,31 @@ function dnsNames(data, checks) {
   return dnsChecks(checks).map(c => c.detail && c.detail.name).filter(n => typeof n === "string");
 }
 
-// D4 steps 4-5: "" when the switch may go, else why not.
+// True when the checks come from an add-on that already runs with the generated licence: only a restarted add-on
+// has its product key among the DNS names, so that check proves the restart (5c) took effect.
+function restartProven(st, checks) {
+  const lic = st && st.licence;
+  const pk = String((lic && lic.tx_product_key) || "").toLowerCase();
+  return !!(lic && lic.generated && pk && dnsChecks(checks).some(
+    c => c.detail && typeof c.detail.name === "string" && c.detail.name.toLowerCase().includes(pk)));
+}
+
+// D4 steps 4-5: "" when the switch may go, else why not. The gate needs the PSK self-test and the DNS checks for
+// the new licence's name to pass in the current checks. A recheck that shows both proves the restart (5c) took
+// effect, even while another check fails (the robot may need a moment to reconnect after the restart) or a restart
+// flag is still set.
 function switchBlock(st, checks, restartPending) {
   const lic = st && st.licence;
   if (!lic) return "The setup state could not be read.";
   if (!lic.backup) return "Back up the original licence first (5a).";
   if (!lic.generated) return "Generate a licence first (5b).";
-  if (restartPending) return "Restart the add-on first (5c), then run the checks.";
-  if (!checks) return "Pre-flight checks are not available, so the switch stays closed.";
-  const psk = checks.find(c => c && c.id === "python_psk");
-  if (!psk || !psk.ok) return "The PSK self-test has not passed (see step 1).";
+  const psk = checks ? checks.find(c => c && c.id === "python_psk") : null;
   const pk = String(lic.tx_product_key || "").toLowerCase();
   const dns = dnsChecks(checks);
   const own = dns.some(c => c.detail && typeof c.detail.name === "string" && pk && c.detail.name.toLowerCase().includes(pk));
+  if (!own && restartPending) return "Restart the add-on first (5c), then run the checks.";
+  if (!checks) return "Pre-flight checks are not available, so the switch stays closed.";
+  if (!psk || !psk.ok) return "The PSK self-test has not passed (see step 1).";
   if (!own) return "No DNS check for the new licence's name yet: add it (step 4), restart, run the checks.";
   if (dns.some(c => !c.ok)) return "A DNS check failed (see step 1).";
   return "";
@@ -169,9 +181,9 @@ async function readJson(r) {
   try { return await r.json(); } catch (e) { return null; }
 }
 
-async function get(path) {
+async function get(path, fresh) {
   try {
-    const r = await request("GET", path);
+    const r = await request("GET", fresh ? `${path}?fresh=1` : path);
     return {status: r.status, data: await readJson(r)};
   } catch (e) {
     return {status: 0, data: null};
@@ -191,7 +203,7 @@ async function post(path, body, asFile) {
 // ---------------------------------------------------------------- page state and rendering
 
 const S = {status: null, statusCode: 0, statusError: "", checks: null, checksCode: 0, names: [], token: null,
-           restartPending: false, fill: true, access: null};
+           boot: null, restartPending: false, fill: true, access: null};
 
 function $(id) { return document.getElementById(id); }
 
@@ -214,18 +226,28 @@ async function loadStatus() {
   S.statusCode = res.status;
   S.statusError = res.data && res.data.error ? String(res.data.error) : "";
   S.status = res.status === 200 && res.data && res.data.ok ? res.data : null;
+  const boot = S.status && S.status.boot;
+  if (boot) {
+    if (S.boot && boot !== S.boot) S.restartPending = false;  // the add-on restarted since the last status read
+    S.boot = boot;
+  }
 }
 
-async function loadChecks() {
-  const res = await get("api/setup/preflight");
+async function loadChecks(fresh) {
+  const res = await get("api/setup/preflight", fresh);
   S.checksCode = res.status;
   S.checks = res.status === 200 ? checksOf(res.data) : null;
   S.names = S.checks ? dnsNames(res.data, S.checks) : [];
   S.overrides = res.data && res.data.dns_overrides;
 }
 
-async function refresh() {
-  await Promise.all([loadStatus(), loadChecks()]);
+function noteRestart() {
+  if (S.restartPending && restartProven(S.status, S.checks)) S.restartPending = false;
+}
+
+async function refresh(fresh) {
+  await Promise.all([loadStatus(), loadChecks(fresh)]);
+  noteRestart();
   render();
 }
 
@@ -348,7 +370,7 @@ function gate() {
   say("pin-set-gate", firstWhy);
   $("btn-pin-set").disabled = !!firstWhy;
   const block = switchBlock(S.status, S.checks, S.restartPending);
-  say("switch-gate", block || "Ready: the robot must be docked with no task open.");
+  say("switch-gate", block || "Ready: the robot must be connected, docked with no task open.");
   $("btn-switch").disabled = !!block || $("in-switch").value !== "SWITCH";
   const backup = !!(S.status && S.status.licence && S.status.licence.backup);
   $("btn-rollback").disabled = !backup || $("in-rollback").value !== "ROLLBACK";
@@ -361,22 +383,30 @@ function busy(id, on) { $(id).disabled = on; }
 async function runChecks() {
   busy("btn-preflight", true);
   say("pf-summary", "Running the checks...");
-  await refresh();
+  await refresh(true);
   busy("btn-preflight", false);
 }
 
-async function watchRobot() {
-  busy("btn-watch", true);
-  const end = Date.now() + 180000;
+// Rechecks (fresh, bypassing the 10 s cache) until the robot is connected again or `ms` ran out. Every recheck
+// renders the page, so the switch gate opens as soon as the PSK self-test and the licence DNS checks pass.
+async function waitForRobot(ms) {
+  const end = Date.now() + ms;
   let robot = null;
   while (Date.now() < end) {
-    await loadChecks();
-    renderChecks();
+    await loadChecks(true);
+    noteRestart();
+    render();
     robot = (S.checks || []).find(c => c && c.id === "robot");
     if (!S.checks || (robot && robot.ok)) break;
     say("pf-summary", "Waiting for the robot to connect...");
     await new Promise(done => setTimeout(done, 10000));
   }
+  return robot;
+}
+
+async function watchRobot() {
+  busy("btn-watch", true);
+  const robot = await waitForRobot(180000);
   await refresh();
   say("status", robot ? robot.message : "No robot check available.");
   busy("btn-watch", false);
@@ -498,6 +528,7 @@ async function generate() {
 async function restartAddon() {
   busy("btn-restart", true);
   busy("btn-restart-top", true);
+  const before = S.boot || (S.status && S.status.boot);
   const res = await post("api/setup/restart", {});
   if (res.status === 404) {
     say("restart-msg", "This version cannot restart itself. Restart the add-on from its page in Home Assistant " +
@@ -506,17 +537,25 @@ async function restartAddon() {
     say("restart-msg", why(res));
   } else {
     say("restart-msg", "Restarting...");
-    let down = res.status === 0;
+    let down = res.status === 0, back = false;
     const end = Date.now() + 120000;
     while (Date.now() < end) {
       await new Promise(done => setTimeout(done, 3000));
       const probe = await get("api/setup/status");
-      if (probe.status !== 200) down = true;
-      else if (down) break;
+      if (probe.status !== 200) { down = true; continue; }
+      const boot = probe.data && probe.data.boot;
+      if (down || (before && boot && boot !== before)) { back = true; break; }
     }
-    S.restartPending = !down;
-    say("restart-msg", down ? "The add-on restarted. Run the checks (step 1)." :
-      "Could not see the add-on restart; check its log, or restart it from its page in Home Assistant.");
+    S.restartPending = !back;
+    if (!back) {
+      say("restart-msg", "Could not see the add-on restart; check its log, or restart it from its page in Home Assistant.");
+    } else {
+      // the robot may need a moment to reconnect: recheck until it does, so the checks and the switch gate are current
+      say("restart-msg", "The add-on restarted. Rechecking; the robot may need a moment to reconnect...");
+      await loadStatus();
+      await waitForRobot(180000);
+      say("restart-msg", "The add-on restarted.");
+    }
     await refresh();
   }
   busy("btn-restart", false);

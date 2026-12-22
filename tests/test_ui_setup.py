@@ -167,6 +167,69 @@ def test_switch_waits_for_restart_and_checks():
     assert '"python_psk"' in JS and '"dns:"' in JS
 
 
+def test_switch_gate_opens_after_a_recheck_with_psk_passed():
+    # After the restart (5c) the robot may need a moment to reconnect, so the automatic check run can fail the robot
+    # check. A recheck that shows the PSK self-test and the DNS check for the generated product key passed proves the
+    # restart and opens the switch (5d), even while the robot check still fails or the restart flag is still set.
+    lic = {"backup": True, "generated": True, "tx_product_key": "ABCDEFGHIJ"}
+    psk_ok, psk_bad = {"id": "python_psk", "ok": True}, {"id": "python_psk", "ok": False}
+    robot_bad = {"id": "robot", "ok": False}
+    old = [{"id": "dns:10000.mt.eu.iot.dreame.tech", "ok": True, "detail": {"name": "10000.mt.eu.iot.dreame.tech"}}]
+    own = old + [{"id": "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", "ok": True,
+                  "detail": {"name": "abcdefghij.ap-bangkok.iothub.tencentdevices.com"}}]
+    dns_bad = own + [{"id": "dns:stun.example", "ok": False, "detail": {"name": "stun.example"}}]
+    cases = [
+        [{"licence": lic}, old + [psk_ok], True, "Restart the add-on first (5c)"],  # before the restart
+        [{"licence": lic}, own + [psk_ok, robot_bad], True, ""],  # recheck after the restart, robot still offline
+        [{"licence": lic}, own + [psk_ok, robot_bad], False, ""],
+        [{"licence": lic}, own + [psk_bad], True, "PSK self-test has not passed"],
+        [{"licence": lic}, own + [psk_bad], False, "PSK self-test has not passed"],
+        [{"licence": lic}, old + [psk_ok], False, "No DNS check for the new licence's name yet"],
+        [{"licence": lic}, dns_bad + [psk_ok], False, "A DNS check failed"],
+        [{"licence": lic}, None, True, "Restart the add-on first (5c)"],
+        [{"licence": {**lic, "backup": False}}, own + [psk_ok], False, "Back up the original licence first"],
+        [{"licence": {**lic, "generated": False}}, own + [psk_ok], False, "Generate a licence first"],
+    ]
+    blocks, proven_own, proven_old = _node(f"const C = {json.dumps(cases)};"
+                                           f"this.out = [C.map(c => switchBlock(...c)),"
+                                           f"restartProven({{licence: {json.dumps(lic)}}}, {json.dumps(own)}),"
+                                           f"restartProven({{licence: {json.dumps(lic)}}}, {json.dumps(old)})];")
+    assert all((want in got) if want else got == "" for got, (_, _, _, want) in zip(blocks, cases)), blocks
+    assert [proven_own, proven_old] == [True, False]
+
+
+def test_recheck_is_fresh_and_restart_is_detected_by_boot_id():
+    assert 'get("api/setup/preflight", fresh)' in JS and "fresh=1" in JS  # the recheck bypasses the 10 s cache
+    assert "await refresh(true)" in JS and "loadChecks(true)" in JS
+    assert "S.boot" in JS and "boot !== S.boot" in JS and "boot !== before" in JS  # a restart changes the boot id
+    assert "restartProven(S.status, S.checks)" in JS
+    assert "waitForRobot(180000)" in JS
+
+
+def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_still_offline():
+    """5c/5d: the robot may not be connected yet right after the restart. The page rechecks by itself (fresh) and
+    the switch gate opens once the PSK self-test and the licence DNS check passed, even while the robot check still
+    fails; a later recheck (after the robot reconnected, or after a restart done outside the page) keeps it open."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node not installed: this test drives the page's own script")
+    script = Path(__file__).parent / "setup_page_flow.js"
+    done = subprocess.run([node, str(script), str(UI / "setup.js")], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    ready = "Ready: the robot must be connected, docked with no task open."
+    assert out["loaded"] == {"text": "No DNS check for the new licence's name yet: add it (step 4), restart, run the "
+                                     "checks.", "disabled": True}
+    assert out["generated"] == {"text": "Restart the add-on first (5c), then run the checks.", "disabled": True,
+                                "restartPending": True, "bannerHidden": False}
+    assert out["afterRestart"]["robotOk"] is False and out["afterRestart"]["disabled"] is False
+    assert out["afterRestart"]["text"] == ready and out["afterRestart"]["boot"] == "boot-2"
+    assert out["afterRestart"]["restartPending"] is False and out["afterRestart"]["freshCalls"] >= 1
+    assert out["recheck"] == {"text": ready, "disabled": False, "freshRequested": True}
+    assert out["externalRestart"] == {"text": ready, "disabled": False, "restartPending": False, "bannerHidden": True}
+    assert out["switchPosted"] is True
+
+
 # ---------------------------------------------------------------- recipes
 
 def test_recipes_use_only_the_names_given(tmp_path):

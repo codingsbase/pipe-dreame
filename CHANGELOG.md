@@ -2,6 +2,14 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.4.1
+
+The setup page's licence switch (step 5d) now opens after a recheck instead of depending on the automatic post-restart check run:
+
+- After the restart at 5c the robot may not be reconnected yet, so the automatic check run can fail the robot (connect) check. The page now rechecks by itself until the robot is connected again (up to 3 min, like "Watch for the robot"), and "Run the checks again" always runs fresh checks (`GET /api/setup/preflight?fresh=1`, bypassing the 10 s cache).
+- The 5d gate opens as soon as a recheck shows the PSK self-test and the DNS checks for the generated licence passed. A failing robot connect check (or the video check) no longer keeps it closed. A restart the page did not see (restarted from Home Assistant, or faster than the 3 s probe) is recognised by the new per-start `boot` id in `/api/setup/status` and by the licence's DNS check in the preflight results, so the "Restart needed" banner clears and the switch becomes active.
+- 5c and 5d explain the recheck and when the switch opens.
+
 ## 0.4.0 (Pipe Dreame)
 
 Pipe Dreame is a fork of [JustAnotherPU/mova-local-ha](https://github.com/JustAnotherPU/mova-local-ha) at 0.3.20, rebuilt with Dreame robot vacuums as the default target. The protocol code is upstream's; MOVA robots remain supported through the `mova` vendor option.
