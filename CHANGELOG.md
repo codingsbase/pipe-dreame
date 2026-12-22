@@ -2,6 +2,11 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.4.4
+
+- New add-on option `dns_check_informational` (bool, default `false`; add-on options only, no setup-page switch) for Home Assistant on another subnet with a different DNS setup than the robot's network. When on, the pre-flight DNS checks stay in step 1 for information only: each DNS result carries `detail.informational: true`, the page shows them with an INFO badge, leaves them out of the pass summary, and the 5d licence switch gate ignores failing DNS checks. The restart proof then uses the `dns_names` of the preflight answer (the running add-on's names) instead of the DNS check details, so it also works when there is no resolver at all (`dns` / `no_resolver`).
+- `preflight.Context.dns_informational` (from `run_preflight`), `GET /api/setup/preflight` unchanged in shape.
+
 ## 0.4.3
 
 - The built-in real-time video hub can now be turned on from the setup page itself: step 2 has a "Built-in real-time video hub" switch (`hub`), stored in `setup.json` like `dns`, `advertise_host` and the camera PIN. Save, restart (banner or 5c), and the hub starts with the generated licence: step 1 then lists `python_psk` and `video`, and 5d opens once the PSK self-test passes. A `hub: true` in the add-on options still wins and locks the field on the page.

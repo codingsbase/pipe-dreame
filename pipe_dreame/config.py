@@ -96,6 +96,9 @@ class Config:
     hub_gateway_port: int = _opt("port", 80)  # where the gateway listens; the robot always calls port 80
     dns: str = _opt(("off", "on"), "off")  # PHASE2 D3: built-in DNS
     dns_check_resolver: str = _opt("str?", "")  # #17: the DNS server the pre-flight check asks; "" = default gateway
+    # DNS checks stay in step 1 for information only (detail.informational) and never block the licence switch (5d):
+    # for Home Assistant on another subnet, where its resolver is not the one the robot uses
+    dns_check_informational: bool = _opt("bool", False)
     # other
     log_level: str = _opt(("debug", "info", "warning", "error"), "info")
 

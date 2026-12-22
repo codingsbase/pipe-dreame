@@ -361,6 +361,7 @@ async def run_preflight(app):
         entity_id_check=cfg.entity_id_check, ports=[p for p in app.ports if (p[0], p[1]) not in app.held],
         bind_host=cfg.bind_host, dns_names=dns_names(cfg), dns_overrides=dns_overrides(cfg), cert_file=cfg.tls_cert_file,
         key_file=cfg.tls_key_file, resolver=cfg.dns_check_resolver or None, vendor=cfg.vendor,
+        dns_informational=cfg.dns_check_informational,
         broker_stats=None if app.setup_mode else BrokerStats(app), mqtt_probe=mqtt_probe(cfg),
         entity_owner=entity_owners(app), hub=HubCheck(app) if app.hub is not None else None)
     busy = app.camera.viewers > 0

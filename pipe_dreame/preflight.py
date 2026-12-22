@@ -41,6 +41,10 @@ Checks and outcome codes:
 Checks that do not apply are left out of run_all's list, never shown as passed: python_psk and video when
 ctx.hub is None, dns when ctx.dns_names is empty.
 
+With ctx.dns_informational (option dns_check_informational) every DNS result carries detail["informational"] = True:
+it stays in the list for information only and never blocks (the setup page shows it as INFO and ignores it in the
+licence switch gate).
+
 Ports are bound by test sockets, so they must be checked before our own listeners start: in setup mode the web
 port is already ours, so W passes `ctx.ports` without the ports this process already listens on.
 """
@@ -96,6 +100,7 @@ class Context:
     vendor_port: int = 0  # broker port this vendor's robots were seen to dial; 0 = no hint
     entity_id_check: bool = True
     vendor: str = "dreame"  # docs/CONNECTIVITY.md: a Dreame robot leaks DNS to public resolvers on its own
+    dns_informational: bool = False  # dns_check_informational: DNS results are marked detail["informational"]
 
 
 # ---------------------------------------------------------------- Python and PSK (C2)
@@ -545,6 +550,10 @@ async def run_all(ctx):
     if hub is not None:
         jobs.append(("video", check_video(hub)))
     out = []
-    for r in await asyncio.gather(*(_guard(rid, coro) for rid, coro in jobs)):
-        out.extend(r if isinstance(r, list) else [r])
+    for (rid, _), r in zip(jobs, await asyncio.gather(*(_guard(rid, coro) for rid, coro in jobs))):
+        items = r if isinstance(r, list) else [r]
+        if rid == "dns" and ctx.dns_informational:
+            for item in items:
+                item.detail["informational"] = True  # for information only: the setup page shows INFO and does not block
+        out.extend(items)
     return out

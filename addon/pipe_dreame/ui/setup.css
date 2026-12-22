@@ -37,6 +37,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .badge { font-weight: 700; font-size: .8rem; letter-spacing: .04em; }
 .pass { color: var(--pass); }
 .fail { color: var(--fail); }
+.info { color: var(--muted); }
 .check-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; color: var(--muted); }
 pre { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .6rem .75rem;
       overflow-x: auto; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; user-select: all; }

@@ -148,6 +148,7 @@ Option names are proposals. Defaults are the values that work for this robot.
 | `integration_api` | bool | `false` | the Tasshack integration's HTTPS API on `api_port` and its broker clients. Off: 13267 does not listen and the broker refuses every client id but the robot's |
 | `dns` | list(off\|on) | `off` | built-in DNS on `advertise_host`:53/udp for the robot's cloud names (PHASE2 §D3). Not a house resolver |
 | `dns_check_resolver` | str? | `""` | IPv4 address of the DNS server the pre-flight DNS checks ask, for example AdGuard Home or Pi-hole on another host than the router (#17). Loopback, broadcast, multicast and link-local addresses are refused: the robot cannot ask them. Empty = the default gateway |
+| `dns_check_informational` | bool | `false` | DNS checks stay in the pre-flight list for information only (each DNS `Result.detail.informational = True`; the setup page shows INFO, does not count them, and the licence switch gate ignores them). For Home Assistant on another subnet with a different DNS setup than the robot's network. Add-on option only, no setup-page switch |
 
 ### TLS
 | Option | Type | Default | Purpose |

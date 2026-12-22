@@ -578,6 +578,27 @@ def test_run_all_hub_off_leaves_hub_checks_out():
     json.dumps([r.as_dict() for r in res])
 
 
+def test_run_all_dns_checks_are_marked_informational_only_when_asked(monkeypatch):
+    """dns_check_informational: DNS results stay in the list, marked detail.informational (the page shows INFO and
+    the licence switch gate ignores them); without the option they are plain failing checks."""
+    monkeypatch.setattr(pf, "default_gateway", lambda: None)  # no resolver: one "dns" result, no network
+    plain = next(r for r in run(pf.run_all(_ctx(dns_names=[NAME], advertise_host="192.0.2.10"))) if r.id == "dns")
+    info = next(r for r in run(pf.run_all(_ctx(dns_names=[NAME], advertise_host="192.0.2.10",
+                                                  dns_informational=True))) if r.id == "dns")
+    assert (plain.ok, plain.outcome, "informational" in plain.detail) == (False, "no_resolver", False)
+    assert (info.ok, info.outcome, info.detail.get("informational")) == (False, "no_resolver", True)
+
+    async def fake_dns(resolver, names, expected, port=53, timeout=2.0, overrides=None):
+        return [pf.Result(f"dns:{n}", False, "wrong_answer", f"{n}: wrong", {"name": n}) for n in names]
+    monkeypatch.setattr(pf, "check_dns", fake_dns)
+    res = run(pf.run_all(_ctx(dns_names=[NAME], advertise_host="192.0.2.10", dns_informational=True)))
+    r = next(r for r in res if r.id == f"dns:{NAME}")
+    assert (r.ok, r.detail) == (False, {"name": NAME, "informational": True})
+    res = run(pf.run_all(_ctx(dns_names=[NAME], advertise_host="192.0.2.10")))
+    r = next(r for r in res if r.id == f"dns:{NAME}")
+    assert (r.ok, r.detail) == (False, {"name": NAME})
+
+
 def test_run_all_threads_vendor_into_the_robot_hint():
     res = run(pf.run_all(_ctx(vendor="dreame", broker_stats=_stats())))
     r = next(r for r in res if r.id == "robot")

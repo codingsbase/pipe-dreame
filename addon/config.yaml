@@ -1,6 +1,6 @@
 # Kept flat (one "key: value" per line, values quoted) so tests/test_addon_packaging.py can read it without a YAML library.
 name: "Pipe Dreame"
-version: "0.4.3"
+version: "0.4.4"
 slug: "pipe_dreame"
 description: "Local stand-in for the Dreame cloud: robot MQTT broker, uploads, real-time video hub and a setup page"
 arch:
@@ -84,6 +84,7 @@ options:
   hub_gateway_port: 80
   dns: "off"
   dns_check_resolver: ""
+  dns_check_informational: false
   log_level: "info"
 schema:
   advertise_host: "str?"
@@ -139,4 +140,5 @@ schema:
   hub_gateway_port: "port"
   dns: "list(off|on)"
   dns_check_resolver: "str?"
+  dns_check_informational: "bool"
   log_level: "list(debug|info|warning|error)"

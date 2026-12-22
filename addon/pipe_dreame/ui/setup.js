@@ -47,25 +47,39 @@ function dnsChecks(checks) {
   return (checks || []).filter(c => c && typeof c.id === "string" && c.id.startsWith("dns:"));
 }
 
+// Every DNS result: the per-name checks (dns:<name>) and the single "dns" result when there is no resolver.
+function dnsResults(checks) {
+  return (checks || []).filter(c => c && typeof c.id === "string" && (c.id === "dns" || c.id.startsWith("dns:")));
+}
+
+// A check the add-on marked as information only (option dns_check_informational): shown as INFO, never blocks.
+function checkInfo(c) {
+  return !!(c && c.detail && c.detail.informational);
+}
+
 function dnsNames(data, checks) {
   if (data && Array.isArray(data.dns_names)) return data.dns_names;
   return dnsChecks(checks).map(c => c.detail && c.detail.name).filter(n => typeof n === "string");
 }
 
 // True when the checks come from an add-on that already runs with the generated licence: only a restarted add-on
-// has its product key among the DNS names, so that check proves the restart (5c) took effect.
-function restartProven(st, checks) {
+// has its product key among the DNS names it reports (dns_names of the preflight answer, else the check details),
+// so that proves the restart (5c) took effect. Works with failing or informational DNS checks too.
+function restartProven(st, checks, names) {
   const lic = st && st.licence;
   const pk = String((lic && lic.tx_product_key) || "").toLowerCase();
-  return !!(lic && lic.generated && pk && dnsChecks(checks).some(
-    c => c.detail && typeof c.detail.name === "string" && c.detail.name.toLowerCase().includes(pk)));
+  if (!(lic && lic.generated && pk)) return false;
+  const list = Array.isArray(names) && names.length ? names
+    : dnsResults(checks).map(c => c.detail && c.detail.name).filter(n => typeof n === "string");
+  return list.some(n => typeof n === "string" && n.toLowerCase().includes(pk));
 }
 
 // D4 steps 4-5: "" when the switch may go, else why not. The gate needs the built-in hub's PSK self-test and the
-// DNS checks for the new licence's name to pass in the current checks. A recheck that shows both proves the
-// restart (5c) took effect, even while another check fails (the robot may need a moment to reconnect after the
-// restart) or a restart flag is still set.
-function switchBlock(st, checks, restartPending) {
+// running add-on to have the generated licence (restart 5c done). The DNS checks for the licence name must pass
+// too, unless the add-on marks them informational (option dns_check_informational: HA on another subnet than the
+// robot, with a different DNS setup). A recheck that proves the restart opens the gate even while another check
+// fails (the robot may need a moment to reconnect) or a restart flag is still set.
+function switchBlock(st, checks, restartPending, names) {
   const lic = st && st.licence;
   if (!lic) return "The setup state could not be read.";
   if (!lic.backup) return "Back up the original licence first (5a).";
@@ -82,12 +96,15 @@ function switchBlock(st, checks, restartPending) {
   if (!psk.ok) {
     return "The PSK self-test has not passed (see step 1)" + (psk.message ? `: ${psk.message}` : ".");
   }
-  const pk = String(lic.tx_product_key || "").toLowerCase();
-  const dns = dnsChecks(checks);
-  const own = dns.some(c => c.detail && typeof c.detail.name === "string" && pk && c.detail.name.toLowerCase().includes(pk));
+  const dns = dnsResults(checks);
+  const info = dns.length > 0 && dns.every(checkInfo);  // dns_check_informational: information only, never blocks
+  const own = restartProven(st, checks, names);
   if (!own && restartPending) return "Restart the add-on first (5c), then run the checks.";
-  if (!own) return "No DNS check for the new licence's name yet: add it (step 4), restart, run the checks.";
-  if (dns.some(c => !c.ok)) return "A DNS check failed (see step 1).";
+  if (!own) {
+    return info ? "The add-on is not running with the generated licence yet: restart it (5c), then run the checks."
+      : "No DNS check for the new licence's name yet: add it (step 4), restart, run the checks.";
+  }
+  if (!info && dns.some(c => !c.ok)) return "A DNS check failed (see step 1).";
   return "";
 }
 
@@ -251,7 +268,7 @@ async function loadChecks(fresh) {
 }
 
 function noteRestart() {
-  if (S.restartPending && restartProven(S.status, S.checks)) S.restartPending = false;
+  if (S.restartPending && restartProven(S.status, S.checks, S.names)) S.restartPending = false;
 }
 
 async function refresh(fresh) {
@@ -281,17 +298,27 @@ function renderChecks() {
       : `Pre-flight checks could not be loaded: HTTP ${S.checksCode || "no answer"}.`);
     return;
   }
-  const sorted = [...S.checks].sort((a, b) => Number(a.ok) - Number(b.ok));
-  const passed = S.checks.filter(c => c.ok).length;
-  say("pf-summary", `${passed} of ${S.checks.length} checks pass.`);
+  const counted = S.checks.filter(c => !checkInfo(c));
+  const infos = S.checks.length - counted.length;
+  const sorted = [...S.checks].sort((a, b) => checkRank(a) - checkRank(b));
+  const passed = counted.filter(c => c.ok).length;
+  say("pf-summary", `${passed} of ${counted.length} checks pass.` +
+    (infos ? ` ${infos} DNS check${infos === 1 ? " is" : "s are"} for information only (dns_check_informational)` +
+      " and not counted." : ""));
   for (const c of sorted) {
     const li = el("li");
-    li.append(el("span", "badge " + (c.ok ? "pass" : "fail"), c.ok ? "PASS" : "FAIL"));
+    const kind = checkInfo(c) ? "info" : c.ok ? "pass" : "fail";
+    li.append(el("span", "badge " + kind, kind === "info" ? "INFO" : kind.toUpperCase()));
     const text = el("div");
     text.append(el("div", "", String(c.message || c.outcome || "")), el("div", "check-id", String(c.id || "")));
     li.append(text);
     list.append(li);
   }
+}
+
+// Failed (blocking) checks first, then informational ones, then passed checks.
+function checkRank(c) {
+  return checkInfo(c) ? 1 : c.ok ? 2 : 0;
 }
 
 const SETTINGS = [["advertise_host", "in-advertise"], ["device_ip", "in-device-ip"], ["camera_pin", "in-pin"],
@@ -386,7 +413,7 @@ function gate() {
                                  $("in-first-pin-stored").checked);
   say("pin-set-gate", firstWhy);
   $("btn-pin-set").disabled = !!firstWhy;
-  const block = switchBlock(S.status, S.checks, S.restartPending);
+  const block = switchBlock(S.status, S.checks, S.restartPending, S.names);
   say("switch-gate", block || "Ready: the robot must be connected, docked with no task open.");
   $("btn-switch").disabled = !!block || $("in-switch").value !== "SWITCH";
   const backup = !!(S.status && S.status.licence && S.status.licence.backup);
@@ -583,7 +610,7 @@ async function restartAddon() {
 
 async function doSwitch() {
   const typed = $("in-switch").value;
-  if (typed !== "SWITCH" || switchBlock(S.status, S.checks, S.restartPending)) return;
+  if (typed !== "SWITCH" || switchBlock(S.status, S.checks, S.restartPending, S.names)) return;
   busy("btn-switch", true);
   const res = await post("api/setup/licence/switch", {confirm: typed});
   $("in-switch").value = "";

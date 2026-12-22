@@ -558,6 +558,27 @@ def test_preflight_dns_asks_the_configured_resolver(tls_files, tmp_path, monkeyp
     run(go(), 60)
 
 
+@pytest.mark.parametrize("option", [False, True])
+def test_preflight_dns_informational_follows_the_option(tls_files, tmp_path, monkeypatch, option):
+    """dns_check_informational is an add-on option: run_preflight hands it to the check context."""
+    seen = []
+
+    async def fake_run_all(ctx):
+        seen.append(ctx.dns_informational)
+        return []
+    monkeypatch.setattr(preflight, "run_all", fake_run_all)
+
+    async def go():
+        app = await entry.start(wcfg(tls_files, broker_port=0, web_port=0, dns_check_informational=option), tmp_path,
+                                "127.0.0.1")
+        try:
+            await entry.run_preflight(app)
+            assert seen == [option]
+        finally:
+            await entry.stop(app)
+    run(go(), 60)
+
+
 def test_ports_list_follows_options():
     ports = entry.port_list(wcfg(broker_port=19974, upload_http_port=19980, web_port=8099), setup_mode=False)
     assert ports == [(8099, "tcp", "127.0.0.1"), (19974, "tcp", ""), (19980, "tcp", ADV)]

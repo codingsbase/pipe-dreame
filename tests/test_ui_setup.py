@@ -203,11 +203,48 @@ def test_switch_gate_opens_after_a_recheck_with_psk_passed():
     assert [proven_own, proven_old] == [True, False]
 
 
+def test_dns_checks_marked_informational_do_not_block_the_switch():
+    # option dns_check_informational (add-on options, not the page): HA on another subnet with another DNS setup
+    # than the robot's network. The DNS checks stay in step 1 as INFO and the 5d gate ignores them; the restart is
+    # still proven by the licence's product key among the DNS names the running add-on reports (dns_names).
+    lic = {"backup": True, "generated": True, "tx_product_key": "ABCDEFGHIJ"}
+    psk_ok = {"id": "python_psk", "ok": True}
+    names = ["10000.mt.eu.iot.dreame.tech", "abcdefghij.ap-bangkok.iothub.tencentdevices.com"]
+    old_names = ["10000.mt.eu.iot.dreame.tech"]
+    dns_info = [
+        {"id": "dns:10000.mt.eu.iot.dreame.tech", "ok": False, "outcome": "timeout",
+         "detail": {"name": "10000.mt.eu.iot.dreame.tech", "informational": True}},
+        {"id": "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", "ok": False, "outcome": "wrong_answer",
+         "detail": {"name": "abcdefghij.ap-bangkok.iothub.tencentdevices.com", "informational": True}},
+    ]
+    plain = [{**c, "detail": {k: v for k, v in c["detail"].items() if k != "informational"}} for c in dns_info]
+    no_resolver = {"id": "dns", "ok": False, "outcome": "no_resolver", "detail": {"resolver": None}}
+    no_resolver_info = {**no_resolver, "detail": {"resolver": None, "informational": True}}
+    cases = [
+        [{"licence": lic}, dns_info + [psk_ok], False, names, ""],  # failing DNS, informational: gate open
+        [{"licence": lic}, dns_info + [psk_ok], True, names, ""],
+        [{"licence": lic}, plain + [psk_ok], False, names, "A DNS check failed"],  # option off: still blocks
+        [{"licence": lic}, dns_info + [psk_ok], False, old_names, "not running with the generated licence yet"],
+        [{"licence": lic}, dns_info + [psk_ok], True, old_names, "Restart the add-on first (5c)"],
+        [{"licence": lic}, [no_resolver_info, psk_ok], False, names, ""],  # no resolver at all: informational too
+        [{"licence": lic}, [no_resolver, psk_ok], False, names, "A DNS check failed"],
+    ]
+    blocks, info_dns, info_psk, proven_own, proven_old, dns_count = _node(
+        f"const C = {json.dumps(cases)};"
+        f"this.out = [C.map(c => switchBlock(...c)),"
+        f"checkInfo({json.dumps(dns_info[0])}), checkInfo({json.dumps(psk_ok)}),"
+        f"restartProven({{licence: {json.dumps(lic)}}}, {json.dumps(dns_info + [psk_ok])}, {json.dumps(names)}),"
+        f"restartProven({{licence: {json.dumps(lic)}}}, {json.dumps(dns_info + [psk_ok])}, {json.dumps(old_names)}),"
+        f"dnsResults({json.dumps(dns_info + [psk_ok, no_resolver_info])}).length];")
+    assert all((want in got) if want else got == "" for got, (_, _, _, _, want) in zip(blocks, cases)), blocks
+    assert [info_dns, info_psk, proven_own, proven_old, dns_count] == [True, False, True, False, 3]
+
+
 def test_recheck_is_fresh_and_restart_is_detected_by_boot_id():
     assert 'get("api/setup/preflight", fresh)' in JS and "fresh=1" in JS  # the recheck bypasses the 10 s cache
     assert "await refresh(true)" in JS and "loadChecks(true)" in JS
     assert "S.boot" in JS and "boot !== S.boot" in JS and "boot !== before" in JS  # a restart changes the boot id
-    assert "restartProven(S.status, S.checks)" in JS
+    assert "restartProven(S.status, S.checks, S.names)" in JS
     assert "waitForRobot(180000)" in JS
 
 
@@ -244,6 +281,10 @@ def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_sti
     assert out["afterRestart"]["restartPending"] is False and out["afterRestart"]["freshCalls"] >= 1
     assert out["recheck"] == {"text": ready, "disabled": False, "freshRequested": True}
     assert out["externalRestart"] == {"text": ready, "disabled": False, "restartPending": False, "bannerHidden": True}
+    # dns_check_informational: the failing DNS checks show INFO, are not counted, and the gate stays open
+    assert out["infoDns"] == {"text": ready, "disabled": False, "badges": ["INFO", "INFO", "PASS", "PASS"],
+                              "summary": "2 of 2 checks pass. 2 DNS checks are for information only "
+                                         "(dns_check_informational) and not counted."}
     assert out["switchPosted"] is True
 
 

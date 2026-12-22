@@ -1,5 +1,6 @@
-// Drives the setup page's own script (setup.js) in a minimal fake DOM: generate (5b) -> restart (5c) -> rechecks ->
-// switch gate (5d). Run by tests/test_ui_setup.py with node; prints one JSON object on stdout.
+// Drives the setup page's own script (setup.js) in a minimal fake DOM: hub switch -> generate (5b) -> restart (5c)
+// -> rechecks -> switch gate (5d) -> informational DNS checks. Run by tests/test_ui_setup.py with node; prints one
+// JSON object on stdout.
 const fs = require("fs");
 const vm = require("vm");
 
@@ -8,9 +9,11 @@ const JS = fs.readFileSync(process.argv[2], "utf8");
 function makeElement(id) {
   return {
     id, textContent: "", hidden: false, disabled: false, value: "", checked: false, className: "", files: [],
-    listeners: {},
+    children: [], listeners: {},
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
-    replaceChildren() {}, append() {}, click() {}, remove() {}, setAttribute() {}, getAttribute() { return null; },
+    replaceChildren() { this.children = []; },
+    append(...nodes) { this.children.push(...nodes); }, click() {}, remove() {}, setAttribute() {},
+    getAttribute() { return null; },
   };
 }
 
@@ -23,19 +26,30 @@ const document = {
   body: { append() {} },
 };
 
-const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null,
+const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null, infoDns: false,
                 settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", hub: false, camera_pin_set: true,
                             source: {} } };
 const calls = [];
+const ROBOT_DNS = { id: "dns:10000.mt.eu.iot.dreame.tech", ok: true, detail: { name: "10000.mt.eu.iot.dreame.tech" } };
 const LICENCE_DNS = { id: "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", ok: true,
                       detail: { name: "abcdefghij.ap-bangkok.iothub.tencentdevices.com" } };
-const ROBOT_DNS = { id: "dns:10000.mt.eu.iot.dreame.tech", ok: true, detail: { name: "10000.mt.eu.iot.dreame.tech" } };
 const PSK = { id: "python_psk", ok: true };
 const ROBOT_OK = { id: "robot", ok: true, message: "the robot is connected" };
 const ROBOT_BAD = { id: "robot", ok: false, outcome: "no_connection", message: "no connection from the robot" };
 
+// dns_names the preflight answer reports: the running add-on's names (the licence name only after the restart)
+function names() {
+  if (state.phase === "loaded" || state.phase === "generated") return ["10000.mt.eu.iot.dreame.tech"];
+  return ["10000.mt.eu.iot.dreame.tech", "abcdefghij.ap-bangkok.iothub.tencentdevices.com"];
+}
+
 function checks() {
   if (state.phase === "loaded" || state.phase === "generated") return [ROBOT_DNS, PSK, ROBOT_OK];  // no licence DNS yet
+  if (state.infoDns) {  // option dns_check_informational: failing DNS checks marked informational (INFO)
+    return [{ ...ROBOT_DNS, detail: { ...ROBOT_DNS.detail, informational: true } },
+            { ...LICENCE_DNS, ok: false, outcome: "wrong_answer",
+              detail: { ...LICENCE_DNS.detail, informational: true } }, PSK, ROBOT_OK];
+  }
   return [ROBOT_DNS, LICENCE_DNS, PSK, state.robotOk ? ROBOT_OK : ROBOT_BAD];
 }
 
@@ -55,7 +69,7 @@ async function fetchMock(path, opts) {
     if (state.downProbes > 0) { state.downProbes -= 1; throw new Error("connection refused"); }
     return ok(statusBody());
   }
-  if (path.startsWith("api/setup/preflight")) return ok({ ok: true, checks: checks(), dns_names: [], dns_overrides: {} });
+  if (path.startsWith("api/setup/preflight")) return ok({ ok: true, checks: checks(), dns_names: names(), dns_overrides: {} });
   if (path === "api/setup/settings") {
     state.lastSettings = JSON.parse(opts.body);
     Object.assign(state.settings, state.lastSettings);
@@ -106,6 +120,13 @@ vm.runInContext(JS, ctx);
   state.boot = "boot-3";
   await el("btn-preflight").listeners.click[0]();
   out.externalRestart = { ...gate(), restartPending: S("S.restartPending"), bannerHidden: el("restart-banner").hidden };
+  // option dns_check_informational: failing DNS checks come marked informational; they show as INFO and the
+  // switch gate ignores them
+  state.infoDns = true;
+  await el("btn-preflight").listeners.click[0]();
+  out.infoDns = { ...gate(), summary: el("pf-summary").textContent,
+                  badges: el("pf-list").children.map(li => li.children[0].textContent) };
+  state.infoDns = false;
   const beforeSwitch = calls.length;
   await el("btn-switch").listeners.click[0]();
   out.switchPosted = calls.slice(beforeSwitch).some(c => c.startsWith("POST api/setup/licence/switch"));
