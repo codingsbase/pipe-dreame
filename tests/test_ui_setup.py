@@ -173,6 +173,8 @@ def test_switch_gate_opens_after_a_recheck_with_psk_passed():
     # restart and opens the switch (5d), even while the robot check still fails or the restart flag is still set.
     lic = {"backup": True, "generated": True, "tx_product_key": "ABCDEFGHIJ"}
     psk_ok, psk_bad = {"id": "python_psk", "ok": True}, {"id": "python_psk", "ok": False}
+    psk_failed = {"id": "python_psk", "ok": False,
+                  "message": "real-time video unavailable in this image: the PSK self-test failed (the right key was refused)"}
     robot_bad = {"id": "robot", "ok": False}
     old = [{"id": "dns:10000.mt.eu.iot.dreame.tech", "ok": True, "detail": {"name": "10000.mt.eu.iot.dreame.tech"}}]
     own = old + [{"id": "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", "ok": True,
@@ -184,6 +186,9 @@ def test_switch_gate_opens_after_a_recheck_with_psk_passed():
         [{"licence": lic}, own + [psk_ok, robot_bad], False, ""],
         [{"licence": lic}, own + [psk_bad], True, "PSK self-test has not passed"],
         [{"licence": lic}, own + [psk_bad], False, "PSK self-test has not passed"],
+        [{"licence": lic}, own + [psk_failed], False, "the right key was refused"],  # the check's own reason is shown
+        [{"licence": lic}, own + [robot_bad], False, "built-in hub is off"],  # no python_psk check: hub option off
+        [{"licence": lic}, own + [robot_bad], True, "built-in hub is off"],
         [{"licence": lic}, old + [psk_ok], False, "No DNS check for the new licence's name yet"],
         [{"licence": lic}, dns_bad + [psk_ok], False, "A DNS check failed"],
         [{"licence": lic}, None, True, "Restart the add-on first (5c)"],

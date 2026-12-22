@@ -61,22 +61,31 @@ function restartProven(st, checks) {
     c => c.detail && typeof c.detail.name === "string" && c.detail.name.toLowerCase().includes(pk)));
 }
 
-// D4 steps 4-5: "" when the switch may go, else why not. The gate needs the PSK self-test and the DNS checks for
-// the new licence's name to pass in the current checks. A recheck that shows both proves the restart (5c) took
-// effect, even while another check fails (the robot may need a moment to reconnect after the restart) or a restart
-// flag is still set.
+// D4 steps 4-5: "" when the switch may go, else why not. The gate needs the built-in hub's PSK self-test and the
+// DNS checks for the new licence's name to pass in the current checks. A recheck that shows both proves the
+// restart (5c) took effect, even while another check fails (the robot may need a moment to reconnect after the
+// restart) or a restart flag is still set.
 function switchBlock(st, checks, restartPending) {
   const lic = st && st.licence;
   if (!lic) return "The setup state could not be read.";
   if (!lic.backup) return "Back up the original licence first (5a).";
   if (!lic.generated) return "Generate a licence first (5b).";
-  const psk = checks ? checks.find(c => c && c.id === "python_psk") : null;
+  if (!checks) {
+    return restartPending ? "Restart the add-on first (5c), then run the checks."
+      : "Pre-flight checks are not available, so the switch stays closed.";
+  }
+  const psk = checks.find(c => c && c.id === "python_psk");
+  if (!psk) {
+    return "The built-in hub is off, so the PSK self-test did not run (no python_psk check in step 1). " +
+      "Turn on the hub option in the add-on settings and restart the add-on.";
+  }
+  if (!psk.ok) {
+    return "The PSK self-test has not passed (see step 1)" + (psk.message ? `: ${psk.message}` : ".");
+  }
   const pk = String(lic.tx_product_key || "").toLowerCase();
   const dns = dnsChecks(checks);
   const own = dns.some(c => c.detail && typeof c.detail.name === "string" && pk && c.detail.name.toLowerCase().includes(pk));
   if (!own && restartPending) return "Restart the add-on first (5c), then run the checks.";
-  if (!checks) return "Pre-flight checks are not available, so the switch stays closed.";
-  if (!psk || !psk.ok) return "The PSK self-test has not passed (see step 1).";
   if (!own) return "No DNS check for the new licence's name yet: add it (step 4), restart, run the checks.";
   if (dns.some(c => !c.ok)) return "A DNS check failed (see step 1).";
   return "";
