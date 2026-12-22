@@ -196,12 +196,12 @@ Option names are proposals. Defaults are the values that work for this robot.
 | `tx_product_key` | str? | `""` | `<PK>` |
 | `tx_device_name` | str? | `""` | `<DN>` |
 | `tx_device_secret` | password? | `""` | `<SECRET>` (base64, 16 bytes or more) |
-| `hub` | bool | `false` | run the built-in hub in this add-on: TLS-PSK broker on 8883, STUN on 20002/udp, hub HTTP on 127.0.0.1:18080 (PHASE2 §C) |
+| `hub` | bool | `false` | run the built-in hub in this add-on: TLS-PSK broker on 8883, STUN on 20002/udp, hub HTTP on 127.0.0.1:18080 (PHASE2 §C). Needed for the PSK self-test and the licence switch (setup page steps 5a to 5e). Can also be turned on in setup.json from the setup page (step 2); the option wins when it is `true` |
 | `hub_passthrough` | str? | `""` | `host:port` for 8883 peers that are not the robot (another add-on moved off 8883); empty = they are closed |
 | `hub_gateway` | off \| on \| reset | `off` | answer the robot's Tencent gateway calls on port 80 of the hub (VIDEO §5.8); `reset` hands the robot back to the Tencent gateway |
 | `hub_gateway_port` | port | `80` | where the gateway listens. The robot always calls port 80: change it only behind a port forward from 80 to this port |
 
-The `tx_*` triple, `advertise_host`, `device_ip`, `camera_pin`, `dns` and the TLS pair may instead come from `/data/setup.json` (the setup page); a non-empty option wins, group by group.
+The `tx_*` triple, `advertise_host`, `device_ip`, `camera_pin`, `dns`, `hub` and the TLS pair may instead come from `/data/setup.json` (the setup page); a non-empty option wins, group by group (`hub` and `dns`: an option that differs from its default wins).
 
 ### Other
 | Option | Type | Default | Purpose |

@@ -77,7 +77,7 @@ function switchBlock(st, checks, restartPending) {
   const psk = checks.find(c => c && c.id === "python_psk");
   if (!psk) {
     return "The built-in hub is off, so the PSK self-test did not run (no python_psk check in step 1). " +
-      "Turn on the hub option in the add-on settings and restart the add-on.";
+      "Turn it on in step 2 (Built-in real-time video hub) or in the add-on options, then restart the add-on.";
   }
   if (!psk.ok) {
     return "The PSK self-test has not passed (see step 1)" + (psk.message ? `: ${psk.message}` : ".");
@@ -295,7 +295,15 @@ function renderChecks() {
 }
 
 const SETTINGS = [["advertise_host", "in-advertise"], ["device_ip", "in-device-ip"], ["camera_pin", "in-pin"],
-                  ["dns", "in-dns"]];
+                  ["dns", "in-dns"], ["hub", "in-hub"]];
+
+// on/off selects: their Config values are the strings "off"/"on" (dns) or a bool (hub).
+const SELECTS = new Set(["dns", "hub"]);
+
+function settingValue(key, st) {
+  if (key === "hub") return st && st.hub ? "on" : "off";
+  return (st && st[key]) || "off";
+}
 
 function renderSettings() {
   const st = S.status && S.status.settings;
@@ -303,7 +311,7 @@ function renderSettings() {
     const input = $(id);
     const src = st && st.source ? st.source[key] : "";
     input.disabled = !st || src === "option";
-    if (S.fill && st) input.value = key === "camera_pin" ? "" : st[key] || (key === "dns" ? "off" : "");
+    if (S.fill && st) input.value = key === "camera_pin" ? "" : SELECTS.has(key) ? settingValue(key, st) : st[key] || "";
     const hint = src === "option" ? "Set in the add-on options (locked here)."
       : key === "camera_pin" ? (st && st.camera_pin_set ? "A PIN is stored." : "No PIN stored yet.")
       : src === "setup" ? "Set on this page." : "Not set.";
@@ -431,9 +439,11 @@ async function saveSettings() {
   const body = {};
   for (const [key, id] of SETTINGS) {
     const input = $(id);
-    const value = input.value.trim();
+    const raw = input.value.trim();
+    const value = key === "hub" ? raw === "on" : raw;
+    const current = key === "hub" ? !!(st && st.hub) : SELECTS.has(key) ? settingValue(key, st) : (st[key] || "");
     if (input.disabled) continue;
-    if (key === "camera_pin" ? value !== "" : value !== (st[key] || (key === "dns" ? "off" : ""))) body[key] = value;
+    if (key === "camera_pin" ? value !== "" : value !== current) body[key] = value;
   }
   if (!Object.keys(body).length) { say("settings-msg", "Nothing changed."); return; }
   busy("btn-settings", true);

@@ -3,7 +3,8 @@ video licence (backup, generate, switch, rollback). Standard library only.
 
 Files (all written by Store.write_atomic, whose mkstemp makes them 0600; their folders are 0700):
     /data/setup.json                    values the setup page manages. Keys are Config field names: advertise_host,
-                                        device_ip, camera_pin, dns, tls_cert_file, tls_key_file, tx_product_key,
+                                        device_ip, camera_pin, dns, hub (bool: the built-in real-time video hub),
+                                        tls_cert_file, tls_key_file, tx_product_key,
                                         tx_device_name, tx_device_secret (base64 text, as guard R4a reads them),
                                         plus licence_active ("generated" or "backup", the last push).
     /data/tls/cert.pem, key.pem         an uploaded certificate pair (D2), never shown again
@@ -18,7 +19,8 @@ unknown keys answer 400. Every answer is {"ok": bool, ...}; refusals carry "erro
 certificate). No answer carries a secret, a PEM or a licence value.
     GET  /api/setup/status              settings (no PIN, only camera_pin_set), certificate set/source, licence state
     POST /api/setup/settings            {advertise_host?, device_ip?: IPv4 or "", camera_pin?: 4-12 digits or "",
-                                         dns?: "off"|"on"}
+                                         dns?: "off"|"on", hub?: true|false} (hub runs the built-in real-time video hub,
+                                         needed for the PSK self-test and the licence switch)
     POST /api/setup/certificate         {cert_pem, key_pem} (stored under /data/tls) or {cert_path, key_path} (under
                                          /ssl). Checked with preflight.check_certificate; refused unless "ok".
     POST /api/setup/licence/backup      {} reads the licence (action 10001/5, piid 1151) and stores it once. Answers
@@ -97,7 +99,8 @@ PEM_MAX = 64 * 1024  # inferred: a server chain is a few KiB
 DATED = ("expired", "not_yet_valid")  # D2 step 2: expiry is shown, not refused; the robot is the real test
 TX = ("tx_product_key", "tx_device_name", "tx_device_secret")
 # D1: groups taken as a whole from the option or from setup.json
-GROUPS = (("advertise_host",), ("device_ip",), ("camera_pin",), ("dns",), ("tls_cert_file", "tls_key_file"), TX)
+GROUPS = (("advertise_host",), ("device_ip",), ("camera_pin",), ("dns",), ("hub",), ("tls_cert_file", "tls_key_file"),
+          TX)
 PIN = re.compile(r"[0-9]{4,12}")  # inferred: the vendor app's camera PIN is numeric
 PK_CHARS = string.ascii_uppercase + string.digits
 PK_LEN, DN_BYTES, SECRET_BYTES = 10, 6, 16  # D4 step 3; secret 16 bytes = the stock tx licence (Q4 live 05/12); DN = 12 lower-case hex [inferred], within guard.TX_ID
@@ -137,7 +140,9 @@ def _defaults():
 
 
 def _valid(name, value):
-    return value in ("off", "on") if name == "dns" else isinstance(value, str)
+    if name == "dns":
+        return value in ("off", "on")
+    return isinstance(value, bool) if name == "hub" else isinstance(value, str)
 
 
 def effective(cfg, setup):
@@ -225,7 +230,7 @@ def _ipv4(value):
 
 SETTINGS = {"advertise_host": _ipv4, "device_ip": _ipv4,
             "camera_pin": lambda v: v == "" or (isinstance(v, str) and PIN.fullmatch(v) is not None),
-            "dns": lambda v: v in ("off", "on")}
+            "dns": lambda v: v in ("off", "on"), "hub": lambda v: isinstance(v, bool)}
 
 
 class Onboard:
@@ -293,8 +298,9 @@ class Onboard:
         defaults = _defaults()
 
         def source(group):
-            return "option" if any(getattr(self.cfg, k) != defaults[k] for k in group) else \
-                "setup" if all(setup.get(k) for k in group) else "unset"
+            if any(getattr(self.cfg, k) != defaults[k] for k in group):
+                return "option"
+            return "setup" if all(k in setup and setup[k] is not None and setup[k] != "" for k in group) else "unset"
         backup = self._backup_obj()
         download = self._download is not None and self._download[1] > self._clock()
         active = setup.get("licence_active")
@@ -304,9 +310,10 @@ class Onboard:
         return _ok(
             boot=BOOT,
             settings={"advertise_host": eff.advertise_host, "device_ip": eff.device_ip, "dns": eff.dns,
+                      "hub": bool(eff.hub),
                       "camera_pin_set": bool(eff.camera_pin),
-                      "source": {g[0]: source(g) for g in GROUPS[:4]}},
-            certificate={"set": bool(eff.tls_cert_file and eff.tls_key_file), "source": source(GROUPS[4])},
+                      "source": {g[0]: source(g) for g in GROUPS[:5]}},
+            certificate={"set": bool(eff.tls_cert_file and eff.tls_key_file), "source": source(GROUPS[5])},
             licence={"backup": backup is not None, "backup_fields": list(backup) if backup else [],
                      "backup_vendor": backup and _vendor(backup),
                      "generated": all(setup.get(k) for k in TX), "tx_product_key": eff.tx_product_key,

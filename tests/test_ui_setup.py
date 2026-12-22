@@ -211,6 +211,15 @@ def test_recheck_is_fresh_and_restart_is_detected_by_boot_id():
     assert "waitForRobot(180000)" in JS
 
 
+def test_hub_setting_is_on_the_page():
+    # the built-in hub (needed for the PSK self-test and the licence switch) can be turned on in step 2
+    assert 'id="in-hub"' in HTML and '["hub", "in-hub"]' in JS and "SELECTS = new Set([\"dns\", \"hub\"])" in JS
+    out = _node('this.out = [settingValue("hub", {hub: true}), settingValue("hub", {hub: false}), '
+                'settingValue("hub", null), settingValue("dns", {dns: "on"}), settingValue("dns", {}), '
+                'SELECTS.has("hub"), SELECTS.has("dns"), SELECTS.has("camera_pin")];')
+    assert out == ["on", "off", "off", "on", "off", True, True, False]
+
+
 def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_still_offline():
     """5c/5d: the robot may not be connected yet right after the restart. The page rechecks by itself (fresh) and
     the switch gate opens once the PSK self-test and the licence DNS check passed, even while the robot check still
@@ -225,6 +234,9 @@ def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_sti
     ready = "Ready: the robot must be connected, docked with no task open."
     assert out["loaded"] == {"text": "No DNS check for the new licence's name yet: add it (step 4), restart, run the "
                                      "checks.", "disabled": True}
+    # step 2 has the built-in hub switch: selecting on posts hub: true (a bool, not "on"), and the page shows it
+    assert out["hubSaved"] == {"posted": {"hub": True}, "hint": "Set on this page.", "bannerHidden": False,
+                               "select": "on"}
     assert out["generated"] == {"text": "Restart the add-on first (5c), then run the checks.", "disabled": True,
                                 "restartPending": True, "bannerHidden": False}
     assert out["afterRestart"]["robotOk"] is False and out["afterRestart"]["disabled"] is False

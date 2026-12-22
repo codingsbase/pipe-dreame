@@ -23,7 +23,9 @@ const document = {
   body: { append() {} },
 };
 
-const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0 };
+const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null,
+                settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", hub: false, camera_pin_set: true,
+                            source: {} } };
 const calls = [];
 const LICENCE_DNS = { id: "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", ok: true,
                       detail: { name: "abcdefghij.ap-bangkok.iothub.tencentdevices.com" } };
@@ -41,7 +43,7 @@ const statusBody = () => ({ ok: true, boot: state.boot,
   licence: { backup: true, backup_fields: ["vendor"], backup_vendor: "ali", generated: true,
              tx_product_key: "ABCDEFGHIJ", from_options: false, active: null, robot_vendor: null, taken: null,
              download_pending: false },
-  settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", camera_pin_set: true, source: {} },
+  settings: state.settings,
   certificate: { set: true, source: "setup" },
   camera: { wired: true, pin_state: null, pin_pending: false, pin_change: false, pin_remove: false } });
 
@@ -54,6 +56,12 @@ async function fetchMock(path, opts) {
     return ok(statusBody());
   }
   if (path.startsWith("api/setup/preflight")) return ok({ ok: true, checks: checks(), dns_names: [], dns_overrides: {} });
+  if (path === "api/setup/settings") {
+    state.lastSettings = JSON.parse(opts.body);
+    Object.assign(state.settings, state.lastSettings);
+    for (const key of Object.keys(state.lastSettings)) state.settings.source[key] = "setup";
+    return ok({ ok: true, stored: Object.keys(state.lastSettings), restart: true });
+  }
   if (path === "api/setup/restart") {
     state.phase = "restarted"; state.robotOk = false; state.boot = "boot-2"; state.downProbes = 1;
     return ok({ ok: true, restarting: true });
@@ -79,6 +87,11 @@ vm.runInContext(JS, ctx);
   const gate = () => { S("gate()"); return { text: el("switch-gate").textContent, disabled: el("btn-switch").disabled }; };
   el("in-switch").value = "SWITCH";
   const out = { loaded: gate() };
+  // step 2: turn the built-in hub on (the licence steps need it) and save
+  el("in-hub").value = "on";
+  await el("btn-settings").listeners.click[0]();
+  out.hubSaved = { posted: state.lastSettings, hint: el("src-hub").textContent,
+                   bannerHidden: el("restart-banner").hidden, select: el("in-hub").value };
   await el("btn-generate").listeners.click[0]();
   out.generated = { ...gate(), restartPending: S("S.restartPending"), bannerHidden: el("restart-banner").hidden };
   await el("btn-restart").listeners.click[0]();

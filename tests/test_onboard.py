@@ -117,23 +117,30 @@ def test_settings_stored_0600_and_option_wins(tmp_path):
     async def go():
         store, ob = setup(tmp_path)
         status, body, _ = await hit(ob, None, "POST", "/api/setup/settings", {
-            "advertise_host": "192.0.2.10", "device_ip": "192.0.2.20", "camera_pin": PIN, "dns": "on"})
+            "advertise_host": "192.0.2.10", "device_ip": "192.0.2.20", "camera_pin": PIN, "dns": "on", "hub": True})
         assert status == 200 and body["ok"] is True and PIN not in json.dumps(body)
         assert mode(store.root / "setup.json") == 0o600
         assert setup_json(store) == {"advertise_host": "192.0.2.10", "device_ip": "192.0.2.20", "camera_pin": PIN,
-                                     "dns": "on"}
+                                     "dns": "on", "hub": True}
         eff = onboard.apply(Config(), store)
-        assert (eff.advertise_host, eff.device_ip, eff.camera_pin, eff.dns) == ("192.0.2.10", "192.0.2.20", PIN, "on")
+        assert (eff.advertise_host, eff.device_ip, eff.camera_pin, eff.dns, eff.hub) == (
+            "192.0.2.10", "192.0.2.20", PIN, "on", True)
         eff = onboard.apply(Config(advertise_host="192.0.2.99", camera_pin="1234", dns="on"), store)
-        assert (eff.advertise_host, eff.device_ip, eff.camera_pin) == ("192.0.2.99", "192.0.2.20", "1234")
-        status, _, _ = await hit(ob, None, "POST", "/api/setup/settings", {"device_ip": "", "dns": "off"})
+        assert (eff.advertise_host, eff.device_ip, eff.camera_pin, eff.hub) == ("192.0.2.99", "192.0.2.20", "1234", True)
+        status, _, _ = await hit(ob, None, "POST", "/api/setup/settings", {"device_ip": "", "dns": "off", "hub": False})
         assert status == 200 and setup_json(store)["device_ip"] == "" and setup_json(store)["dns"] == "off"
+        assert setup_json(store)["hub"] is False and onboard.apply(Config(), store).hub is False
+        # the add-on option wins when it is turned on; a default option (false) leaves setup.json in charge
+        assert onboard.apply(Config(hub=True), store).hub is True
+        _, st, _ = await hit(ob, None, "GET", "/api/setup/status")
+        assert st["settings"]["hub"] is False and st["settings"]["source"]["hub"] == "setup"
     run(go())
 
 
 @pytest.mark.parametrize("body", [
     {"advertise_host": "not-an-ip"}, {"device_ip": "2001:db8::1"}, {"device_ip": 1}, {"camera_pin": "12a4"},
-    {"camera_pin": "12"}, {"dns": "maybe"}, {"tx_device_secret": SECRET_TX}, {"unknown": 1}, {},
+    {"camera_pin": "12"}, {"dns": "maybe"}, {"hub": "on"}, {"hub": 1}, {"tx_device_secret": SECRET_TX},
+    {"unknown": 1}, {},
 ])
 def test_settings_refused(tmp_path, body):
     async def go():

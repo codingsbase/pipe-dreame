@@ -57,6 +57,14 @@
     </select>
     <span id="src-dns" class="hint"></span>
   </div>
+  <div class="field">
+    <label for="in-hub">Built-in real-time video hub (local MQTT 8883, STUN, video HTTP; needed for steps 5a to 5e)</label>
+    <select id="in-hub">
+      <option value="off">off</option>
+      <option value="on">on</option>
+    </select>
+    <span id="src-hub" class="hint"></span>
+  </div>
   <button type="button" id="btn-settings">Save settings</button>
   <p id="settings-msg" class="msg" aria-live="polite"></p>
 </section>
@@ -134,9 +142,10 @@
 
   <h3>5d. Switch the robot to the new licence</h3>
   <p>The switch opens once a recheck shows that the PSK self-test and the DNS checks for the new licence have
-     passed, even while the robot is still reconnecting. It needs the built-in hub: turn on the add-on option
-     <code>hub</code> and restart first (without it the PSK self-test does not run and step 1 lists no
-     <code>python_psk</code> check). Pressing Switch needs the robot connected, docked and idle.</p>
+     passed, even while the robot is still reconnecting. It needs the built-in hub: turn on "Built-in real-time
+     video hub" in step 2 (or the add-on option <code>hub</code>) and restart first; without it the PSK self-test
+     does not run and step 1 lists no <code>python_psk</code> check. Pressing Switch needs the robot connected,
+     docked and idle.</p>
   <p id="switch-gate" class="msg"></p>
   <div class="field">
     <label for="in-switch">Type SWITCH to confirm</label>
