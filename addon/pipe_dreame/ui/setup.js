@@ -755,10 +755,12 @@ function renderRooms() {
   else if (info.source === "saved") notes.push("Rooms from the saved map (no live frame yet). The robot sends its " +
     "live map, with the per-room settings, while cleaning, after a map edit or when asked for its map.");
   if (info.customized_cleaning === false) notes.push("Customised cleaning (4.26) is off on the robot: a change " +
-    "is refused until you turn it on in the vendor app.");
+    "is refused. Turn it on with the button below (or the Customized Cleaning switch in Home Assistant, or in the " +
+    "vendor app), then read the rooms again.");
   if (Array.isArray(info.pending) && info.pending.length) notes.push("Waiting for the robot to confirm: " +
     info.pending.join(", ") + ".");
   say("rooms-note", notes.join(" "));
+  $("btn-rooms-custom").hidden = info.customized_cleaning !== false;
   if (!info.map) return;
   for (const r of info.rooms || []) {
     const li = el("li"), name = String(r.name || ("Room " + r.id));
@@ -828,6 +830,32 @@ async function requestRooms() {
   busy("btn-rooms-request", false);
 }
 
+// Turns customised cleaning (4.26) on through the guarded debug command route, then waits for the rooms answer to
+// show it (the add-on re-reads a written property 2 s later).
+async function turnCustomOn() {
+  if (S.roomsBusy) return;
+  S.roomsBusy = true;
+  renderRooms();
+  busy("btn-rooms-custom", true);
+  say("rooms-msg", "Turning customized cleaning (4.26) on...");
+  const res = await post("api/command", {set: {siid: 4, piid: 26, value: 1}});
+  if (res.status !== 200) {
+    S.roomsBusy = false;
+    renderRooms();
+    say("rooms-msg", `Customized cleaning was not turned on: ${why(res)}`);
+    return;
+  }
+  for (let i = 0; i < 8; i++) {
+    await new Promise(done => setTimeout(done, 1000));
+    await loadRooms();
+    if (S.rooms && S.rooms.customized_cleaning === true) break;
+  }
+  S.roomsBusy = false;
+  renderRooms();
+  say("rooms-msg", S.rooms && S.rooms.customized_cleaning === true ? "Customized cleaning is on."
+    : "Customized cleaning was sent; the robot has not confirmed it yet. Press \"Read the rooms again\" in a moment.");
+}
+
 // ---------------------------------------------------------------- wiring
 
 const CLICKS = {
@@ -837,7 +865,8 @@ const CLICKS = {
   "btn-restart-top": restartAddon, "btn-switch": doSwitch, "btn-rollback": doRollback,
   "btn-pin-clear": clearPinStop, "btn-pin-change": changePin, "btn-pin-read": readPinState,
   "btn-pin-remove": removePin, "btn-pin-arm": armOn, "btn-pin-disarm": armOff, "btn-pin-set": setFirstPin,
-  "btn-rooms-reload": reloadRooms, "btn-rooms-request": requestRooms, "rooms-actions": onRoomAction,
+  "btn-rooms-reload": reloadRooms, "btn-rooms-request": requestRooms, "btn-rooms-custom": turnCustomOn,
+  "rooms-actions": onRoomAction,
 };
 
 const INPUTS = {

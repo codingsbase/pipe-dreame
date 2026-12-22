@@ -2,6 +2,10 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.4.7
+
+- Step 7 of the setup page shows a "Turn customized cleaning on" button while customised cleaning (4.26) is off on the robot. It posts `{"set": {"siid": 4, "piid": 26, "value": 1}}` to the guarded `POST /api/command` route, waits for `/api/rooms` to report `customized_cleaning: true` (the add-on re-reads a written property 2 s later) and shows the result; the note names the button, the "Customized Cleaning" switch in Home Assistant and the vendor app.
+
 ## 0.4.6
 
 - Room actions (setup page step 7) and `GET /api/rooms` no longer need a live map frame: when `ctx.map` has none yet, the selected saved map of upload `/9` is used. The answer carries `"source": "live" | "saved" | null`; rooms, order, floor material and hidden flags come from the saved map, and the per-room settings (action/mode, suction, water, passes) too when its tail carries `cleanset`. A write with only the saved map works when it has `cleanset` rows and is refused 409 otherwise, as before.

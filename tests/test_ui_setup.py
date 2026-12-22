@@ -26,8 +26,10 @@ CSS = (UI / "setup.css").read_text()
 JS = (UI / "setup.js").read_text()
 FILES = {"setup.html": HTML, "setup.css": CSS, "setup.js": JS}
 
-# Routes the page calls that slice W adds (see the report): the O1 checks and the add-on restart.
-W_ROUTES = {("GET", "/api/setup/preflight"), ("POST", "/api/setup/restart"), ("POST", "/api/map/request")}
+# Routes the page calls that are not onboard's: the O1 checks and the add-on restart (SetupRoutes), the map request
+# (SetupRoutes), and the guarded debug command route (built-in, ingress class: used to turn 4.26 on).
+W_ROUTES = {("GET", "/api/setup/preflight"), ("POST", "/api/setup/restart"), ("POST", "/api/map/request"),
+            ("POST", "/api/command")}
 
 
 def onboard_routes(tmp_path):
@@ -259,10 +261,12 @@ def test_room_actions_are_on_the_page():
     # each room; a click posts the mode (0 vacuum, 1 mop, 2 vacuum and mop) to the existing rooms route
     assert 'id="rooms-actions"' in HTML and 'id="btn-rooms-reload"' in HTML and 'id="rooms-msg"' in HTML
     assert 'id="rooms-note"' in HTML and "7. Room actions" in HTML and 'id="btn-rooms-request"' in HTML
+    assert 'id="btn-rooms-custom" hidden' in HTML  # shown only while customized cleaning (4.26) is off
     assert 'get("api/rooms")' in JS and 'post("api/rooms/settings", {room, mode})' in JS
     assert 'post("api/map/request", {})' in JS  # "Ask the robot for its map" (6/1)
+    assert 'post("api/command", {set: {siid: 4, piid: 26, value: 1}})' in JS  # "Turn customized cleaning on"
     assert '"rooms-actions": onRoomAction' in JS and '"btn-rooms-reload": reloadRooms' in JS
-    assert '"btn-rooms-request": requestRooms' in JS
+    assert '"btn-rooms-request": requestRooms' in JS and '"btn-rooms-custom": turnCustomOn' in JS
     out = _node('this.out = [actionName(0), actionName(1), actionName(2), actionName(null), actionName(5), '
                 'roomSettingsText({suction: 2, water_level: 3, times: 2}), '
                 'roomSettingsText({suction: 0, water: 5, times: 1}), roomSettingsText({}), ROOM_ACTIONS];')
@@ -314,6 +318,14 @@ def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_sti
     assert out["roomsRequested"] == {
         "note": "", "current": ["Action on the robot: Vacuum", "Action on the robot: Vacuum"],
         "msg": "The robot sent its map. Rooms read.", "asked": True}
+    # customized cleaning (4.26) off: note + button; the button posts set 4.26 = 1 through api/command
+    assert out["roomsCustomOff"] == {
+        "note": "Customised cleaning (4.26) is off on the robot: a change is refused. Turn it on with the button "
+                "below (or the Customized Cleaning switch in Home Assistant, or in the vendor app), then read the "
+                "rooms again.", "buttonHidden": False, "rows": 2}
+    assert out["roomsCustomOn"] == {
+        "command": {"set": {"siid": 4, "piid": 26, "value": 1}}, "note": "", "buttonHidden": True,
+        "msg": "Customized cleaning is on."}
     # step 2 has the built-in hub switch: selecting on posts hub: true (a bool, not "on"), and the page shows it
     assert out["hubSaved"] == {"posted": {"hub": True}, "hint": "Set on this page.", "bannerHidden": False,
                                "select": "on"}

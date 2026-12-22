@@ -29,7 +29,7 @@ const document = {
 };
 
 const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null, infoDns: false,
-                lastRoomSettings: null, roomsMode: "live",
+                lastRoomSettings: null, roomsMode: "live", customizedOff: false, lastCommand: null,
                 settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", hub: false, camera_pin_set: true,
                             source: {} },
                 rooms: [
@@ -92,12 +92,19 @@ async function fetchMock(path, opts) {
   if (path === "api/setup/licence/generate") { state.phase = "generated"; return ok({ ok: true, tx_product_key: "ABCDEFGHIJ", restart: true }); }
   if (path === "api/setup/licence/switch") return ok({ ok: true, sent: true, taken: true, robot_vendor: "tx" });
   if (path === "api/rooms") {
+    const custom = !state.customizedOff;
     if (state.roomsMode === "none") {
-      return ok({ map: false, source: null, pending: [], customized_cleaning: true, order_form: null, order: [],
+      return ok({ map: false, source: null, pending: [], customized_cleaning: custom, order_form: null, order: [],
                   rooms: [], unpinned: [] });
     }
-    return ok({ map: true, source: state.roomsMode, pending: [], customized_cleaning: true, order_form: "cleanOrder",
-                order: [3, 4], rooms: state.rooms, unpinned: [] });
+    return ok({ map: true, source: state.roomsMode, pending: [], customized_cleaning: custom,
+                order_form: "cleanOrder", order: [3, 4], rooms: state.rooms, unpinned: [] });
+  }
+  if (path === "api/command") {
+    state.lastCommand = JSON.parse(opts.body);
+    const set = state.lastCommand && state.lastCommand.set;
+    if (set && set.siid === 4 && set.piid === 26 && set.value === 1) state.customizedOff = false;
+    return ok({ ok: true, result: [{ siid: 4, piid: 26, code: 0 }] });
   }
   if (path === "api/map/request") {
     state.roomsMode = "live";  // the robot's reply frame becomes the live map
@@ -149,6 +156,14 @@ vm.runInContext(JS, ctx);
   await el("btn-rooms-request").listeners.click[0]();
   out.roomsRequested = { note: el("rooms-note").textContent, current: currentTexts(),
                          msg: el("rooms-msg").textContent, asked: calls.includes("POST api/map/request") };
+  // customized cleaning (4.26) off: the note and the button; the button posts set 4.26 = 1 through api/command
+  state.customizedOff = true;
+  await el("btn-rooms-reload").listeners.click[0]();
+  out.roomsCustomOff = { note: el("rooms-note").textContent, buttonHidden: el("btn-rooms-custom").hidden,
+                         rows: roomRows().length };
+  await el("btn-rooms-custom").listeners.click[0]();
+  out.roomsCustomOn = { command: state.lastCommand, note: el("rooms-note").textContent,
+                        buttonHidden: el("btn-rooms-custom").hidden, msg: el("rooms-msg").textContent };
   // step 2: turn the built-in hub on (the licence steps need it) and save
   el("in-hub").value = "on";
   await el("btn-settings").listeners.click[0]();
