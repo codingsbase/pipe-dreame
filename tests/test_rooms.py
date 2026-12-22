@@ -370,6 +370,62 @@ def test_get_without_map(prov):
     ctx.map = None
     status, body, _ = run(handler(prov, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))
     assert status == 200 and body["rooms"] == [] and body["map"] is False and body["pending"] == []
+    assert body["source"] is None
+
+
+def test_get_without_live_map_falls_back_to_the_saved_map(tmp_path):
+    """No live frame yet (docked robot, add-on just started): the selected saved map of upload /9 gives the rooms,
+    their order and floor material, and the per-room settings when its tail carries cleanset."""
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: model())
+    ctx = FakeCtx()
+    ctx.map = None
+    status, body, _ = run(handler(p, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))
+    assert status == 200 and body["map"] is True and body["source"] == "saved"
+    assert body["order"] == [1, 2, 3] and [r["id"] for r in body["rooms"]] == [1, 2, 3]
+    assert [(r["mode"], r["suction"], r["water_level"], r["times"]) for r in body["rooms"]] == [
+        (2, 1, 2, 1), (0, 2, 1, 2), (1, 0, 3, 1)]
+    assert (body["rooms"][0]["material"], body["rooms"][0]["direction"]) == (1, 90)
+
+
+def test_live_map_wins_over_the_saved_map(tmp_path):
+    saved = model(cleanset={"1": [1, 16, 1, 1, 0, 33], "2": [2, 5, 2, 2, 0, 7], "3": [0, 27, 1, 3, 1, 0]})
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: saved)
+    ctx = FakeCtx()  # live model: room 1 mode 2
+    body = run(handler(p, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))[1]
+    assert body["source"] == "live" and body["rooms"][0]["mode"] == 2
+
+
+def test_write_from_the_saved_map_when_it_has_cleanset(tmp_path):
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: model())
+    ctx = FakeCtx()
+    ctx.map = None
+    status, body, _ = do(p, ctx, "/api/rooms/settings", {"room": 2, "mode": 1})
+    assert status == 200 and body["ok"]
+    assert ctx.sent() == {"customeClean": [ROWS[0], [2, 2, 5, 2, 1, 7], ROWS[2]]}
+    got = run(handler(p, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))[1]
+    assert got["source"] == "saved" and got["pending"] == ["customeClean"] and got["rooms"][1]["mode"] == 1
+
+
+def test_saved_map_without_cleanset_lists_rooms_but_refuses_writes(tmp_path):
+    tail = {k: v for k, v in TAIL.items() if k != "cleanset"}
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: model(tail))
+    ctx = FakeCtx()
+    ctx.map = None
+    body = run(handler(p, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))[1]
+    assert body["map"] is True and body["source"] == "saved" and [r["id"] for r in body["rooms"]] == [1, 2, 3]
+    assert all(r["mode"] is None and r["suction"] is None for r in body["rooms"])
+    status, out, _ = do(p, ctx, "/api/rooms/settings", {"room": 1, "mode": 0})
+    assert status == 409 and "no settings" in out["error"] and not ctx.calls
+
+
+def test_no_live_and_no_saved_map_is_no_map(tmp_path):
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: None)
+    ctx = FakeCtx()
+    ctx.map = None
+    body = run(handler(p, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))[1]
+    assert body["map"] is False and body["source"] is None and body["rooms"] == []
+    status, out, _ = do(p, ctx, "/api/rooms/settings", {"room": 1, "mode": 0})
+    assert status == 409 and out["error"] == "no map yet" and not ctx.calls
 
 
 def test_get_rooms_full_fields(prov):

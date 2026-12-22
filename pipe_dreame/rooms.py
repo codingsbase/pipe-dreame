@@ -1,13 +1,15 @@
 """Per-room cleaning settings, cleaning order and floor material (PHASE2 §A5, §E F6). Class R: "ha" routes only,
 no MQTT entity and no send_command (PHASE2 §B4: class R has no entity).
 
-Source of truth: the map model in `ctx.map` (mapdata.Model of the live frame, set by slice W; None until then).
-The saved map /9 carries no `cleanset` on this firmware, so settings come only from the live model.
+Source of truth: the map model in `ctx.map` (mapdata.Model of the live frame, set by slice W; None until then), else
+the selected saved map of upload /9 (`saved_model`, for the rooms, the order and whatever `cleanset` its tail carries;
+a /9 tail may lack `cleanset`). `GET /api/rooms` answers "source": "live" | "saved" | None; a write with only the
+saved map works when it has cleanset rows and is refused 409 otherwise ("a room has no settings in the map yet").
 Every write is action 6/2, piid 4 = compact JSON (guard R13 free keys `customeClean`, `cleanareaorder`,
 `cleanOrder`, `nsm`), through `ctx.call`.
 
 Routes (peer class "ha"; bodies are JSON objects, unknown keys refused with 400):
-    GET  /api/rooms                {"map": bool, "pending": [kinds not yet confirmed by the map, see below],
+    GET  /api/rooms                {"map": bool, "source": "live" | "saved" | None, "pending": [kinds not yet confirmed by the map, see below],
                                     "customized_cleaning": bool | None, "order_form": str | None,
                                     "order": [ids], "rooms": [{"id", "name", "hidden", "order", "suction", "water",
                                     "water_level", "times", "extra", "material", "direction"}], "unpinned": [...]}
@@ -130,13 +132,6 @@ def _one(key, kind, payload, before):
     return [(key, None, payload)], kind, payload, before
 
 
-def _model(ctx):
-    m = ctx.map
-    if not isinstance(m, dict) or m.get("raw") is None:
-        raise Refused(409, "no map yet")
-    return m
-
-
 class Rooms:
     name = "rooms"
     poll = (CUSTOMISED_CLEANING,)
@@ -160,6 +155,17 @@ class Rooms:
 
     def states(self, ctx):
         return {}
+
+    def _models(self, ctx):
+        """(model, source): the live map model when there is one, else the selected saved map of upload /9, else
+        (None, None). The saved map may lack `cleanset`; rooms, order, floor material and hidden flags are in it."""
+        m = ctx.map
+        if isinstance(m, dict) and m.get("raw") is not None:
+            return m, "live"
+        s = self.saved_model()
+        if isinstance(s, dict) and s.get("raw") is not None:
+            return s, "saved"
+        return None, None
 
     # ---- current values (model, or the last write while the model has not caught up) ----
 
@@ -291,7 +297,9 @@ class Rooms:
         async def handler(ctx, req, body):
             async with self._lock:
                 try:
-                    m = _model(ctx)
+                    m, _ = self._models(ctx)
+                    if m is None:
+                        raise Refused(409, "no map yet")
                     overlays, kind, payload, before = build(ctx, m, body)
                 except Refused as e:
                     return e.status, {"ok": False, "error": e.error}, {}
@@ -315,11 +323,12 @@ class Rooms:
 
     async def on_get(self, ctx, req, body):
         custom = ctx.value(*CUSTOMISED_CLEANING)
-        out = {"map": False, "pending": [], "customized_cleaning": None if custom is None else bool(custom),
+        m, source = self._models(ctx)
+        out = {"map": m is not None, "source": source, "pending": [],
+               "customized_cleaning": None if custom is None else bool(custom),
                "order_form": None,
                "order": [], "rooms": [], "unpinned": list(UNPINNED)}
-        m = ctx.map
-        if not isinstance(m, dict) or m.get("raw") is None:
+        if m is None:
             return 200, out, {}
         self._last = {k: v for k, v in self._last.items() if _now() - v[2] < OVERLAY_TTL}
         rows, order = self._rows(m), self._order_ids(m)

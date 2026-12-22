@@ -29,7 +29,7 @@ const document = {
 };
 
 const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null, infoDns: false,
-                lastRoomSettings: null,
+                lastRoomSettings: null, roomsMode: "live",
                 settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", hub: false, camera_pin_set: true,
                             source: {} },
                 rooms: [
@@ -92,8 +92,16 @@ async function fetchMock(path, opts) {
   if (path === "api/setup/licence/generate") { state.phase = "generated"; return ok({ ok: true, tx_product_key: "ABCDEFGHIJ", restart: true }); }
   if (path === "api/setup/licence/switch") return ok({ ok: true, sent: true, taken: true, robot_vendor: "tx" });
   if (path === "api/rooms") {
-    return ok({ map: true, pending: [], customized_cleaning: true, order_form: "cleanOrder", order: [3, 4],
-                rooms: state.rooms, unpinned: [] });
+    if (state.roomsMode === "none") {
+      return ok({ map: false, source: null, pending: [], customized_cleaning: true, order_form: null, order: [],
+                  rooms: [], unpinned: [] });
+    }
+    return ok({ map: true, source: state.roomsMode, pending: [], customized_cleaning: true, order_form: "cleanOrder",
+                order: [3, 4], rooms: state.rooms, unpinned: [] });
+  }
+  if (path === "api/map/request") {
+    state.roomsMode = "live";  // the robot's reply frame becomes the live map
+    return ok({ ok: true, map_id: 3, frame_id: 7 });
   }
   if (path === "api/rooms/settings") {
     state.lastRoomSettings = JSON.parse(opts.body);
@@ -131,6 +139,16 @@ vm.runInContext(JS, ctx);
   await el("rooms-actions").listeners.click[0]({ target: rowButtons(0)[0] });  // Vacuum for Kitchen (was Vacuum and mop)
   out.roomAction = { posted: state.lastRoomSettings, msg: el("rooms-msg").textContent, current: currentTexts(),
                      pressed: roomRows().map((li, i) => pressed(i)) };
+  // saved map only (no live frame yet), no map at all, and "Ask the robot for its map" (6/1 through api/map/request)
+  state.roomsMode = "saved";
+  await el("btn-rooms-reload").listeners.click[0]();
+  out.roomsSaved = { note: el("rooms-note").textContent, current: currentTexts(), msg: el("rooms-msg").textContent };
+  state.roomsMode = "none";
+  await el("btn-rooms-reload").listeners.click[0]();
+  out.roomsNone = { note: el("rooms-note").textContent, rows: roomRows().length, msg: el("rooms-msg").textContent };
+  await el("btn-rooms-request").listeners.click[0]();
+  out.roomsRequested = { note: el("rooms-note").textContent, current: currentTexts(),
+                         msg: el("rooms-msg").textContent, asked: calls.includes("POST api/map/request") };
   // step 2: turn the built-in hub on (the licence steps need it) and save
   el("in-hub").value = "on";
   await el("btn-settings").listeners.click[0]();

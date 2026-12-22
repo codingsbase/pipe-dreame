@@ -27,7 +27,7 @@ JS = (UI / "setup.js").read_text()
 FILES = {"setup.html": HTML, "setup.css": CSS, "setup.js": JS}
 
 # Routes the page calls that slice W adds (see the report): the O1 checks and the add-on restart.
-W_ROUTES = {("GET", "/api/setup/preflight"), ("POST", "/api/setup/restart")}
+W_ROUTES = {("GET", "/api/setup/preflight"), ("POST", "/api/setup/restart"), ("POST", "/api/map/request")}
 
 
 def onboard_routes(tmp_path):
@@ -258,9 +258,11 @@ def test_room_actions_are_on_the_page():
     # step 7: per-room vacuum / mop buttons on the setup page, the actions already set on the robot shown next to
     # each room; a click posts the mode (0 vacuum, 1 mop, 2 vacuum and mop) to the existing rooms route
     assert 'id="rooms-actions"' in HTML and 'id="btn-rooms-reload"' in HTML and 'id="rooms-msg"' in HTML
-    assert 'id="rooms-note"' in HTML and "7. Room actions" in HTML
+    assert 'id="rooms-note"' in HTML and "7. Room actions" in HTML and 'id="btn-rooms-request"' in HTML
     assert 'get("api/rooms")' in JS and 'post("api/rooms/settings", {room, mode})' in JS
+    assert 'post("api/map/request", {})' in JS  # "Ask the robot for its map" (6/1)
     assert '"rooms-actions": onRoomAction' in JS and '"btn-rooms-reload": reloadRooms' in JS
+    assert '"btn-rooms-request": requestRooms' in JS
     out = _node('this.out = [actionName(0), actionName(1), actionName(2), actionName(null), actionName(5), '
                 'roomSettingsText({suction: 2, water_level: 3, times: 2}), '
                 'roomSettingsText({suction: 0, water: 5, times: 1}), roomSettingsText({}), ROOM_ACTIONS];')
@@ -300,6 +302,18 @@ def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_sti
         "posted": {"room": 3, "mode": 0}, "msg": "Kitchen: Vacuum sent.",
         "current": ["Action on the robot: Vacuum", "Action on the robot: Vacuum"],
         "pressed": [["true", "false", "false"], ["true", "false", "false"]]}
+    # no live frame yet: the saved map is used and the note says so; with no map at all the note names the button
+    assert out["roomsSaved"] == {
+        "note": "Rooms from the saved map (no live frame yet). The robot sends its live map, with the per-room "
+                "settings, while cleaning, after a map edit or when asked for its map.",
+        "current": ["Action on the robot: Vacuum", "Action on the robot: Vacuum"], "msg": "Rooms read."}
+    assert out["roomsNone"] == {
+        "note": "No map from the robot yet: press \"Ask the robot for its map\", or start a short clean and let the "
+                "robot dock, then read the rooms again.",
+        "rows": 0, "msg": "No map from the robot yet."}
+    assert out["roomsRequested"] == {
+        "note": "", "current": ["Action on the robot: Vacuum", "Action on the robot: Vacuum"],
+        "msg": "The robot sent its map. Rooms read.", "asked": True}
     # step 2 has the built-in hub switch: selecting on posts hub: true (a bool, not "on"), and the page shows it
     assert out["hubSaved"] == {"posted": {"hub": True}, "hint": "Set on this page.", "bannerHidden": False,
                                "select": "on"}

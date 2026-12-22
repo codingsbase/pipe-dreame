@@ -750,8 +750,10 @@ function renderRooms() {
     return;
   }
   const notes = [];
-  if (!info.map) notes.push("Room actions need the live map: none yet. Start a short clean and let the robot dock, " +
-    "or wait for the robot to send its map.");
+  if (!info.map) notes.push("No map from the robot yet: press \"Ask the robot for its map\", or start a short clean " +
+    "and let the robot dock, then read the rooms again.");
+  else if (info.source === "saved") notes.push("Rooms from the saved map (no live frame yet). The robot sends its " +
+    "live map, with the per-room settings, while cleaning, after a map edit or when asked for its map.");
   if (info.customized_cleaning === false) notes.push("Customised cleaning (4.26) is off on the robot: a change " +
     "is refused until you turn it on in the vendor app.");
   if (Array.isArray(info.pending) && info.pending.length) notes.push("Waiting for the robot to confirm: " +
@@ -809,8 +811,21 @@ async function reloadRooms() {
   say("rooms-msg", "Reading the rooms...");
   await loadRooms();
   renderRooms();
-  say("rooms-msg", S.rooms ? (S.rooms.map ? "Rooms read." : "No live map yet.") : `Could not read the rooms: HTTP ${S.roomsCode || "no answer"}.`);
+  say("rooms-msg", S.rooms ? (S.rooms.map ? "Rooms read." : "No map from the robot yet.") : `Could not read the rooms: HTTP ${S.roomsCode || "no answer"}.`);
   busy("btn-rooms-reload", false);
+}
+
+// One map request (6/1) through the add-on's own route: the robot's reply frame becomes the live map the rooms use.
+async function requestRooms() {
+  busy("btn-rooms-request", true);
+  say("rooms-msg", "Asking the robot for its map...");
+  const res = await post("api/map/request", {});
+  await loadRooms();
+  renderRooms();
+  say("rooms-msg", res.status === 200 ? "The robot sent its map." + (S.rooms && S.rooms.map ? " Rooms read." : "")
+    : `The robot did not send a map frame (${why(res)}). It usually answers while cleaning or right after a map ` +
+      "edit: start a short clean, let it dock, then read the rooms again.");
+  busy("btn-rooms-request", false);
 }
 
 // ---------------------------------------------------------------- wiring
@@ -822,7 +837,7 @@ const CLICKS = {
   "btn-restart-top": restartAddon, "btn-switch": doSwitch, "btn-rollback": doRollback,
   "btn-pin-clear": clearPinStop, "btn-pin-change": changePin, "btn-pin-read": readPinState,
   "btn-pin-remove": removePin, "btn-pin-arm": armOn, "btn-pin-disarm": armOff, "btn-pin-set": setFirstPin,
-  "btn-rooms-reload": reloadRooms, "rooms-actions": onRoomAction,
+  "btn-rooms-reload": reloadRooms, "btn-rooms-request": requestRooms, "rooms-actions": onRoomAction,
 };
 
 const INPUTS = {

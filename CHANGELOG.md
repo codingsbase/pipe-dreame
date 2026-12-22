@@ -2,6 +2,12 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.4.6
+
+- Room actions (setup page step 7) and `GET /api/rooms` no longer need a live map frame: when `ctx.map` has none yet, the selected saved map of upload `/9` is used. The answer carries `"source": "live" | "saved" | null`; rooms, order, floor material and hidden flags come from the saved map, and the per-room settings (action/mode, suction, water, passes) too when its tail carries `cleanset`. A write with only the saved map works when it has `cleanset` rows and is refused 409 otherwise, as before.
+- Step 7 has a new button "Ask the robot for its map": it posts `{}` to the add-on's existing `POST /api/map/request` (6/1, docked too), whose reply I-frame becomes the live map with the per-room settings, then re-reads the rooms. The notes say when rooms come from the saved map and what to do when the robot sends no frame.
+- The map editor's Rooms section uses the same `/api/rooms` route, so it gets the saved-map fallback too.
+
 ## 0.4.5
 
 - Setup page step 7, "Room actions (vacuum / mop per room)": lists the rooms of the live map with the action already stored on the robot for each room (Vacuum, Mop, Vacuum and mop) and the other values set for it (suction, water, passes). Per room there are three buttons (Vacuum, Mop, Vacuum and mop); the current action is marked (`aria-pressed`). A click posts `{room, mode}` to the existing `POST /api/rooms/settings` route (map edit 6/2, `customeClean`), then re-reads `GET /api/rooms` and shows the stored value; refusals (customised cleaning off, no live map, robot refused) are shown in the page. "Read the rooms again" reloads the list.

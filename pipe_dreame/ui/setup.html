@@ -253,9 +253,14 @@
   <h2 id="h-room-actions">7. Room actions (vacuum / mop per room)</h2>
   <p>What the robot does in each room on its next room clean: vacuum only, mop only, or both. The list shows the
      actions and settings already stored on the robot. A button press sends the new action to the robot (map edit
-     6/2, <code>customeClean</code>); the robot uses it while customised cleaning is on. The map editor's Rooms
-     section has the remaining per-room settings and the undo.</p>
-  <button type="button" id="btn-rooms-reload">Read the rooms again</button>
+     6/2, <code>customeClean</code>); the robot uses it while customised cleaning is on. The rooms come from the
+     robot's live map; while there is none yet, the saved map from the robot is used (it may not carry the per-room
+     settings: then "Ask the robot for its map" or a short clean brings them). The map editor's Rooms section has
+     the remaining per-room settings and the undo.</p>
+  <div class="row">
+    <button type="button" id="btn-rooms-reload">Read the rooms again</button>
+    <button type="button" id="btn-rooms-request">Ask the robot for its map</button>
+  </div>
   <p id="rooms-note" class="msg"></p>
   <ul id="rooms-actions" class="rooms" aria-label="Rooms, their actions on the robot and the buttons to change them"></ul>
   <p id="rooms-msg" class="msg" aria-live="polite"></p>
