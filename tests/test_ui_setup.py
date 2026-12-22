@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import http_request
 
-from pipe_dreame import httpd, onboard, web
+from pipe_dreame import httpd, onboard, rooms, web
 from pipe_dreame.config import Config
 from pipe_dreame.store import Store
 from pipe_dreame.ui import setup as page
@@ -32,6 +32,12 @@ W_ROUTES = {("GET", "/api/setup/preflight"), ("POST", "/api/setup/restart")}
 
 def onboard_routes(tmp_path):
     return set(onboard.Onboard(Store(tmp_path), Config()).routes)
+
+
+def rooms_routes(tmp_path):
+    """The rooms provider routes (peer class "ha", so the ingress page may call them): step 7 reads the robot's
+    per-room actions and sets them through the existing rooms routes."""
+    return set(rooms.Rooms(Store(tmp_path)).routes)
 
 
 def calls():
@@ -115,7 +121,7 @@ def test_buttons_are_buttons_and_inputs_are_labelled():
 # ---------------------------------------------------------------- every call maps to a route
 
 def test_every_call_is_an_onboard_or_named_w_route(tmp_path):
-    known = onboard_routes(tmp_path) | W_ROUTES
+    known = onboard_routes(tmp_path) | W_ROUTES | rooms_routes(tmp_path)
     made = calls()
     assert made and set(made) <= known, set(made) - known
 
@@ -248,6 +254,20 @@ def test_recheck_is_fresh_and_restart_is_detected_by_boot_id():
     assert "waitForRobot(180000)" in JS
 
 
+def test_room_actions_are_on_the_page():
+    # step 7: per-room vacuum / mop buttons on the setup page, the actions already set on the robot shown next to
+    # each room; a click posts the mode (0 vacuum, 1 mop, 2 vacuum and mop) to the existing rooms route
+    assert 'id="rooms-actions"' in HTML and 'id="btn-rooms-reload"' in HTML and 'id="rooms-msg"' in HTML
+    assert 'id="rooms-note"' in HTML and "7. Room actions" in HTML
+    assert 'get("api/rooms")' in JS and 'post("api/rooms/settings", {room, mode})' in JS
+    assert '"rooms-actions": onRoomAction' in JS and '"btn-rooms-reload": reloadRooms' in JS
+    out = _node('this.out = [actionName(0), actionName(1), actionName(2), actionName(null), actionName(5), '
+                'roomSettingsText({suction: 2, water_level: 3, times: 2}), '
+                'roomSettingsText({suction: 0, water: 5, times: 1}), roomSettingsText({}), ROOM_ACTIONS];')
+    assert out == ["Vacuum", "Mop", "Vacuum and mop", None, None, "suction Turbo, water High, 2 passes",
+                   "suction Quiet, water level 5, 1 pass", "", [[0, "Vacuum"], [1, "Mop"], [2, "Vacuum and mop"]]]
+
+
 def test_hub_setting_is_on_the_page():
     # the built-in hub (needed for the PSK self-test and the licence switch) can be turned on in step 2
     assert 'id="in-hub"' in HTML and '["hub", "in-hub"]' in JS and "SELECTS = new Set([\"dns\", \"hub\"])" in JS
@@ -271,6 +291,15 @@ def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_sti
     ready = "Ready: the robot must be connected, docked with no task open."
     assert out["loaded"] == {"text": "No DNS check for the new licence's name yet: add it (step 4), restart, run the "
                                      "checks.", "disabled": True}
+    # step 7: the robot's stored actions are shown per room; clicking Vacuum for Kitchen posts mode 0 and updates
+    assert out["roomsLoaded"] == {
+        "note": "", "current": ["Action on the robot: Vacuum and mop", "Action on the robot: Vacuum"],
+        "buttons": [["Vacuum", "Mop", "Vacuum and mop"], ["Vacuum", "Mop", "Vacuum and mop"]],
+        "pressed": [["false", "false", "true"], ["true", "false", "false"]]}
+    assert out["roomAction"] == {
+        "posted": {"room": 3, "mode": 0}, "msg": "Kitchen: Vacuum sent.",
+        "current": ["Action on the robot: Vacuum", "Action on the robot: Vacuum"],
+        "pressed": [["true", "false", "false"], ["true", "false", "false"]]}
     # step 2 has the built-in hub switch: selecting on posts hub: true (a bool, not "on"), and the page shows it
     assert out["hubSaved"] == {"posted": {"hub": True}, "hint": "Set on this page.", "bannerHidden": False,
                                "select": "on"}

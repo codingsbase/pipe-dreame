@@ -1,6 +1,6 @@
 # Kept flat (one "key: value" per line, values quoted) so tests/test_addon_packaging.py can read it without a YAML library.
 name: "Pipe Dreame"
-version: "0.4.4"
+version: "0.4.5"
 slug: "pipe_dreame"
 description: "Local stand-in for the Dreame cloud: robot MQTT broker, uploads, real-time video hub and a setup page"
 arch:

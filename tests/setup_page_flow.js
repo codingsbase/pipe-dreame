@@ -9,11 +9,13 @@ const JS = fs.readFileSync(process.argv[2], "utf8");
 function makeElement(id) {
   return {
     id, textContent: "", hidden: false, disabled: false, value: "", checked: false, className: "", files: [],
-    children: [], listeners: {},
+    children: [], listeners: {}, dataset: {}, attrs: {},
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
     replaceChildren() { this.children = []; },
-    append(...nodes) { this.children.push(...nodes); }, click() {}, remove() {}, setAttribute() {},
-    getAttribute() { return null; },
+    append(...nodes) { this.children.push(...nodes); }, click() {}, remove() {},
+    setAttribute(key, value) { this.attrs[key] = String(value); },
+    getAttribute(key) { return this.attrs[key] ?? null; },
+    closest(sel) { return sel === "button[data-room]" && this.dataset.room !== undefined ? this : null; },
   };
 }
 
@@ -27,8 +29,15 @@ const document = {
 };
 
 const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null, infoDns: false,
+                lastRoomSettings: null,
                 settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", hub: false, camera_pin_set: true,
-                            source: {} } };
+                            source: {} },
+                rooms: [
+                  { id: 3, name: "Kitchen", hidden: false, order: 1, suction: 2, water: 27, water_level: 3, times: 2,
+                    mode: 2, route: 1, mop_water: 2, mop_effect: 0, mop_temp: 0, material: 2, direction: 0 },
+                  { id: 4, name: "Hallway", hidden: false, order: 2, suction: 1, water: 16, water_level: 2, times: 1,
+                    mode: 0, route: 1, mop_water: 2, mop_effect: 0, mop_temp: 0, material: 1, direction: 90 },
+                ] };
 const calls = [];
 const ROBOT_DNS = { id: "dns:10000.mt.eu.iot.dreame.tech", ok: true, detail: { name: "10000.mt.eu.iot.dreame.tech" } };
 const LICENCE_DNS = { id: "dns:abcdefghij.ap-bangkok.iothub.tencentdevices.com", ok: true,
@@ -82,6 +91,16 @@ async function fetchMock(path, opts) {
   }
   if (path === "api/setup/licence/generate") { state.phase = "generated"; return ok({ ok: true, tx_product_key: "ABCDEFGHIJ", restart: true }); }
   if (path === "api/setup/licence/switch") return ok({ ok: true, sent: true, taken: true, robot_vendor: "tx" });
+  if (path === "api/rooms") {
+    return ok({ map: true, pending: [], customized_cleaning: true, order_form: "cleanOrder", order: [3, 4],
+                rooms: state.rooms, unpinned: [] });
+  }
+  if (path === "api/rooms/settings") {
+    state.lastRoomSettings = JSON.parse(opts.body);
+    const r = state.rooms.find(x => x.id === state.lastRoomSettings.room);
+    if (r && Number.isInteger(state.lastRoomSettings.mode)) r.mode = state.lastRoomSettings.mode;
+    return ok({ ok: true, sent: { customeClean: [] } });
+  }
   return { status: 404, ok: false, json: async () => ({ ok: false, error: "not found" }) };
 }
 
@@ -101,6 +120,17 @@ vm.runInContext(JS, ctx);
   const gate = () => { S("gate()"); return { text: el("switch-gate").textContent, disabled: el("btn-switch").disabled }; };
   el("in-switch").value = "SWITCH";
   const out = { loaded: gate() };
+  // step 7: the robot's rooms with the actions already set, and the vacuum / mop buttons per room
+  const roomRows = () => el("rooms-actions").children;
+  const currentTexts = () => roomRows().map(li => li.children[1].textContent);
+  const rowButtons = (i) => roomRows()[i].children[roomRows()[i].children.length - 1].children;
+  const pressed = (i) => rowButtons(i).map(b => b.attrs["aria-pressed"]);
+  out.roomsLoaded = { note: el("rooms-note").textContent, current: currentTexts(),
+                      buttons: roomRows().map((li, i) => rowButtons(i).map(b => b.textContent)),
+                      pressed: roomRows().map((li, i) => pressed(i)) };
+  await el("rooms-actions").listeners.click[0]({ target: rowButtons(0)[0] });  // Vacuum for Kitchen (was Vacuum and mop)
+  out.roomAction = { posted: state.lastRoomSettings, msg: el("rooms-msg").textContent, current: currentTexts(),
+                     pressed: roomRows().map((li, i) => pressed(i)) };
   // step 2: turn the built-in hub on (the licence steps need it) and save
   el("in-hub").value = "on";
   await el("btn-settings").listeners.click[0]();

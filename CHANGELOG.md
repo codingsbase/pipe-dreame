@@ -2,6 +2,11 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.4.5
+
+- Setup page step 7, "Room actions (vacuum / mop per room)": lists the rooms of the live map with the action already stored on the robot for each room (Vacuum, Mop, Vacuum and mop) and the other values set for it (suction, water, passes). Per room there are three buttons (Vacuum, Mop, Vacuum and mop); the current action is marked (`aria-pressed`). A click posts `{room, mode}` to the existing `POST /api/rooms/settings` route (map edit 6/2, `customeClean`), then re-reads `GET /api/rooms` and shows the stored value; refusals (customised cleaning off, no live map, robot refused) are shown in the page. "Read the rooms again" reloads the list.
+- No new server route: the setup page calls the rooms provider routes (peer class "ha", which includes the ingress proxy).
+
 ## 0.4.4
 
 - New add-on option `dns_check_informational` (bool, default `false`; add-on options only, no setup-page switch) for Home Assistant on another subnet with a different DNS setup than the robot's network. When on, the pre-flight DNS checks stay in step 1 for information only: each DNS result carries `detail.informational: true`, the page shows them with an INFO badge, leaves them out of the pass summary, and the 5d licence switch gate ignores failing DNS checks. The restart proof then uses the `dns_names` of the preflight answer (the running add-on's names) instead of the DNS check details, so it also works when there is no resolver at all (`dns` / `no_resolver`).

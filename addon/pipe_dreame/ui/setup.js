@@ -229,7 +229,8 @@ async function post(path, body, asFile) {
 // ---------------------------------------------------------------- page state and rendering
 
 const S = {status: null, statusCode: 0, statusError: "", checks: null, checksCode: 0, names: [], token: null,
-           boot: null, restartPending: false, fill: true, access: null};
+           boot: null, restartPending: false, fill: true, access: null,
+           rooms: null, roomsCode: 0, roomsBusy: false};
 
 function $(id) { return document.getElementById(id); }
 
@@ -271,8 +272,14 @@ function noteRestart() {
   if (S.restartPending && restartProven(S.status, S.checks, S.names)) S.restartPending = false;
 }
 
+async function loadRooms() {
+  const res = await get("api/rooms");
+  S.roomsCode = res.status;
+  S.rooms = res.status === 200 && res.data && typeof res.data === "object" ? res.data : null;
+}
+
 async function refresh(fresh) {
-  await Promise.all([loadStatus(), loadChecks(fresh)]);
+  await Promise.all([loadStatus(), loadChecks(fresh), loadRooms()]);
   noteRestart();
   render();
 }
@@ -287,6 +294,7 @@ function render() {
   renderRecipes();
   renderLicence();
   renderCamera();
+  renderRooms();
   gate();
 }
 
@@ -710,6 +718,101 @@ async function doRollback() {
   await refresh();
 }
 
+// ---------------------------------------------------------------- room actions (vacuum / mop per room, step 7)
+
+const ROOM_ACTIONS = [[0, "Vacuum"], [1, "Mop"], [2, "Vacuum and mop"]];
+const SUCTION_NAMES = ["Quiet", "Standard", "Turbo", "Max"];
+const WATER_NAMES = {1: "Low", 2: "Medium", 3: "High"};
+
+// The action name of a stored room mode (0 vacuum, 1 mop, 2 vacuum and mop), or null when unknown.
+function actionName(mode) {
+  const hit = ROOM_ACTIONS.find(([m]) => m === mode);
+  return hit ? hit[1] : null;
+}
+
+// One line with the other values the robot holds for this room (the action itself is the mode).
+function roomSettingsText(r) {
+  const parts = [];
+  if (Number.isInteger(r.suction) && SUCTION_NAMES[r.suction]) parts.push("suction " + SUCTION_NAMES[r.suction]);
+  if (r.water_level && WATER_NAMES[r.water_level]) parts.push("water " + WATER_NAMES[r.water_level]);
+  else if (Number.isInteger(r.water) && r.water > 0) parts.push("water level " + r.water);
+  if (Number.isInteger(r.times)) parts.push(r.times + (r.times === 1 ? " pass" : " passes"));
+  return parts.join(", ");
+}
+
+function renderRooms() {
+  const list = $("rooms-actions");
+  list.replaceChildren();
+  const info = S.rooms;
+  if (!info) {
+    say("rooms-note", S.roomsCode === 404 ? "Room actions are not available in this version of the add-on."
+      : `Room actions could not be loaded: HTTP ${S.roomsCode || "no answer"}.`);
+    return;
+  }
+  const notes = [];
+  if (!info.map) notes.push("Room actions need the live map: none yet. Start a short clean and let the robot dock, " +
+    "or wait for the robot to send its map.");
+  if (info.customized_cleaning === false) notes.push("Customised cleaning (4.26) is off on the robot: a change " +
+    "is refused until you turn it on in the vendor app.");
+  if (Array.isArray(info.pending) && info.pending.length) notes.push("Waiting for the robot to confirm: " +
+    info.pending.join(", ") + ".");
+  say("rooms-note", notes.join(" "));
+  if (!info.map) return;
+  for (const r of info.rooms || []) {
+    const li = el("li"), name = String(r.name || ("Room " + r.id));
+    li.append(el("div", "room-head", `${name} (${r.id})`));
+    const current = actionName(r.mode);
+    li.append(el("div", "room-current", "Action on the robot: " + (current || (r.hidden ? "hidden" : "not set"))));
+    const extra = roomSettingsText(r);
+    if (extra) li.append(el("div", "check-id", "Also set: " + extra));
+    const row = el("div", "row");
+    for (const [mode, label] of ROOM_ACTIONS) {
+      const btn = el("button", null, label);
+      btn.type = "button";
+      btn.dataset.room = String(r.id);
+      btn.dataset.mode = String(mode);
+      btn.disabled = !!r.hidden || S.roomsBusy;
+      btn.setAttribute("aria-pressed", r.mode === mode ? "true" : "false");
+      btn.setAttribute("aria-label", `${label} for ${name}`);
+      row.append(btn);
+    }
+    li.append(row);
+    list.append(li);
+  }
+}
+
+async function setRoomAction(room, mode) {
+  if (S.roomsBusy) return;
+  const r = ((S.rooms && S.rooms.rooms) || []).find(x => x.id === room);
+  const name = r ? String(r.name || ("Room " + room)) : ("Room " + room);
+  const label = actionName(mode) || String(mode);
+  S.roomsBusy = true;
+  renderRooms();
+  say("rooms-msg", `Sending ${label} for ${name}...`);
+  const res = await post("api/rooms/settings", {room, mode});
+  S.roomsBusy = false;
+  say("rooms-msg", res.status === 200 ? `${name}: ${label} sent.` : `${name}: ${why(res)}`);
+  await loadRooms();
+  renderRooms();
+}
+
+// Delegated click on the room list: its buttons are built by renderRooms and carry data-room and data-mode.
+async function onRoomAction(event) {
+  const target = event && event.target;
+  const btn = target && typeof target.closest === "function" ? target.closest("button[data-room]") : null;
+  if (!btn || btn.disabled) return;
+  await setRoomAction(Number(btn.dataset.room), Number(btn.dataset.mode));
+}
+
+async function reloadRooms() {
+  busy("btn-rooms-reload", true);
+  say("rooms-msg", "Reading the rooms...");
+  await loadRooms();
+  renderRooms();
+  say("rooms-msg", S.rooms ? (S.rooms.map ? "Rooms read." : "No live map yet.") : `Could not read the rooms: HTTP ${S.roomsCode || "no answer"}.`);
+  busy("btn-rooms-reload", false);
+}
+
 // ---------------------------------------------------------------- wiring
 
 const CLICKS = {
@@ -719,6 +822,7 @@ const CLICKS = {
   "btn-restart-top": restartAddon, "btn-switch": doSwitch, "btn-rollback": doRollback,
   "btn-pin-clear": clearPinStop, "btn-pin-change": changePin, "btn-pin-read": readPinState,
   "btn-pin-remove": removePin, "btn-pin-arm": armOn, "btn-pin-disarm": armOff, "btn-pin-set": setFirstPin,
+  "btn-rooms-reload": reloadRooms, "rooms-actions": onRoomAction,
 };
 
 const INPUTS = {

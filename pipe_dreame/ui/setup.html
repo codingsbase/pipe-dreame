@@ -248,6 +248,18 @@
     <p id="pin-set-msg" class="msg" aria-live="polite"></p>
   </div>
 </section>
+
+<section aria-labelledby="h-room-actions">
+  <h2 id="h-room-actions">7. Room actions (vacuum / mop per room)</h2>
+  <p>What the robot does in each room on its next room clean: vacuum only, mop only, or both. The list shows the
+     actions and settings already stored on the robot. A button press sends the new action to the robot (map edit
+     6/2, <code>customeClean</code>); the robot uses it while customised cleaning is on. The map editor's Rooms
+     section has the remaining per-room settings and the undo.</p>
+  <button type="button" id="btn-rooms-reload">Read the rooms again</button>
+  <p id="rooms-note" class="msg"></p>
+  <ul id="rooms-actions" class="rooms" aria-label="Rooms, their actions on the robot and the buttons to change them"></ul>
+  <p id="rooms-msg" class="msg" aria-live="polite"></p>
+</section>
 </main>
 </body>
 </html>

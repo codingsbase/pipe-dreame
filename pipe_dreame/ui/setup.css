@@ -39,6 +39,11 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .fail { color: var(--fail); }
 .info { color: var(--muted); }
 .check-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; color: var(--muted); }
+.rooms { list-style: none; padding: 0; margin: .5rem 0; }
+.rooms li { padding: .5rem 0; border-top: 1px solid var(--line); }
+.room-head { font-weight: 600; }
+.room-current { font-weight: 500; }
+.rooms button[aria-pressed="true"] { border-color: var(--pass); color: var(--pass); font-weight: 700; }
 pre { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: .6rem .75rem;
       overflow-x: auto; font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; user-select: all; }
 details { margin: .5rem 0; }
