@@ -13,7 +13,7 @@ from conftest import DID, http_request
 from test_cloud_api import ROBOT_STATUS, app_ctx, cfg, ctrl, dumps, reply, run
 from test_discovery import FakeHA
 
-from pipe_dreame import commands, discovery, httpd, web
+from pipe_dreame import commands, discovery, httpd, rooms, web
 from pipe_dreame.discovery import Discovery
 from pipe_dreame.provider import Context, RateLimited
 from pipe_dreame.store import Store
@@ -183,6 +183,85 @@ def test_provider_entities_only_in_the_all_set(tls_files, tmp_path):
             await s.ha.until(lambda: f"{BASE}/availability" in s.ha.retained)
             await asyncio.sleep(0.3)
             assert not any("child_lock" in t for t in s.ha.retained)
+    run(go())
+
+
+class DynButtons:
+    """A provider whose button entity and command appear only when `ready` is set (like the room buttons, which
+    follow the rooms of the robot's map): discovery must subscribe the new command topic when it appears."""
+    name = "dyn"
+    poll = ()
+    commands = {}
+    send_commands = {}
+    routes = {}
+
+    def __init__(self, ready=False):
+        self.ready = ready
+
+    def configs(self, ctx):
+        if self.ready:
+            yield "button", "dyn_go", {"name": "Go"}
+
+    def states(self, ctx):
+        return {"dyn_go": (None, None, self.ready)} if self.ready else {}
+
+    def commands_for(self, ctx):
+        return {"button/dyn_go": self.press} if self.ready else {}
+
+    async def press(self, ctx, payload):
+        await ctx.call("action", {"siid": 7, "aiid": 1, "in": []})
+
+
+def test_dynamic_provider_commands_are_subscribed_when_their_entity_appears(tls_files, tmp_path):
+    async def go():
+        prov = DynButtons()
+        async with seam_ctx(tls_files, tmp_path, [prov]) as s:
+            await s.ha.until(lambda: f"{BASE}/availability" in s.ha.retained)
+            await asyncio.sleep(0.3)
+            topic, cfg_topic = f"{BASE}/button/dyn_go/press", f"homeassistant/button/pipe_dreame_{DID}_shadow_dyn_go/config"
+            assert cfg_topic not in s.ha.retained
+            assert not any(topic in [t for t, _ in p.topics] for p in s.ha.subs)
+            prov.ready = True
+            await s.ha.until(lambda: cfg_topic in s.ha.retained)
+            cfg = json.loads(s.ha.retained[cfg_topic])
+            assert cfg["command_topic"] == topic and cfg["payload_press"] == "press" and "state_topic" not in cfg
+            await s.ha.until(lambda: any(topic in [t for t, _ in p.topics] for p in s.ha.subs))
+            await s.ha.until(lambda: s.ha.retained.get(f"{BASE}/avail/dyn_go") == b"online")
+            s.ha.send(topic, b"press")
+            cmd = await ctrl(s.c)
+            assert (cmd["method"], cmd["params"]) == ("action", {"did": DID, "siid": 7, "aiid": 1, "in": []})
+    run(go())
+
+
+def test_room_action_button_press_sets_the_action_and_starts_the_clean(tls_files, tmp_path):
+    from test_rooms import model as room_model
+
+    async def go():
+        prov = rooms.Rooms(Store(tmp_path / "rooms"), saved_model=lambda: room_model())
+        async with seam_ctx(tls_files, tmp_path, [prov]) as s:
+            await push(s.c, ((4, 26), 1))  # customised cleaning on
+            cfg_topic = f"homeassistant/button/pipe_dreame_{DID}_shadow_room_1_mop/config"
+            await s.ha.until(lambda: cfg_topic in s.ha.retained)
+            cfg = json.loads(s.ha.retained[cfg_topic])
+            assert cfg["name"] == "Living Room: Mop" and cfg["icon"] == "mdi:water"
+            topic = f"{BASE}/button/room_1_mop/press"
+            assert cfg["command_topic"] == topic and cfg["payload_press"] == "press"
+            await s.ha.until(lambda: any(topic in [t for t, _ in p.topics] for p in s.ha.subs))
+            await s.ha.until(lambda: s.ha.retained.get(f"{BASE}/avail/room_1_mop") == b"online")
+            s.ha.send(topic, b"press")
+            edit = await ctrl(s.c)
+            assert (edit["method"], edit["params"]["siid"], edit["params"]["aiid"]) == ("action", 6, 2)
+            payload = json.loads(edit["params"]["in"][0]["value"])
+            assert payload == {"customeClean": [[1, 1, 16, 1, 1, 33], [2, 2, 5, 2, 0, 7], [3, 0, 27, 1, 1, 0]]}
+            await reply(s.c, edit["id"], {"code": 0})
+            cmd = await ctrl(s.c)
+            while cmd["method"] == "get_properties":  # the read-back 2 s later (shortened here)
+                await reply(s.c, cmd["id"], [])
+                cmd = await ctrl(s.c)
+            assert (cmd["method"], cmd["params"]["siid"], cmd["params"]["aiid"]) == ("action", 4, 1)
+            assert cmd["params"]["in"] == [{"piid": 1, "value": 18},
+                                           {"piid": 10, "value": '{"selects":[[1,1,1,2,1]]}'}]
+            await reply(s.c, cmd["id"], {"code": 0})
     run(go())
 
 

@@ -2,6 +2,12 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.5.0
+
+- **Room action buttons for dashboards:** three Home Assistant `button` entities per visible room of the robot's map (live frame, else the saved map from upload `/9`): `button.<prefix>_room_<id>_vacuum`, `…_mop` and `…_both` ("Kitchen: Vacuum", "Kitchen: Mop", "Kitchen: Vacuum and mop"), published over MQTT discovery (`all` set). A press stores the room's action in `customeClean` (turns customised cleaning 4.26 on first when it is off; undo line in `room_edits.jsonl`) and sends the room clean (4/1 mode 18, `selects` with the room, 1 pass, cached suction and mop pad humidity); without cleanset rows in the map model it sets the global cleaning mode (4.23 bits 0-1) instead and then sends the room clean.
+- Provider seam: optional `commands_for(ctx)` for command topics that follow the robot's runtime state; discovery adds `command_topic` from it and subscribes the topics of entities that appear after it connected (SUBSCRIBE packet ids from 4 on; handlers of topics that went away are dropped).
+- `docs/ENTITIES.md` §5.11, `provider.py` docstring and the add-on README describe the room buttons.
+
 ## 0.4.7
 
 - Step 7 of the setup page shows a "Turn customized cleaning on" button while customised cleaning (4.26) is off on the robot. It posts `{"set": {"siid": 4, "piid": 26, "value": 1}}` to the guarded `POST /api/command` route, waits for `/api/rooms` to report `customized_cleaning: true` (the add-on re-reads a written property 2 s later) and shows the result; the note names the button, the "Customized Cleaning" switch in Home Assistant and the vendor app.

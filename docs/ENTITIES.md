@@ -318,6 +318,15 @@ Built in (discovery.py), not through the provider seam: the seam has no `image` 
 
 Album export (`album.py`, option `album_export`, RULES R22): the same two entities. Each album file fires `event_type` `album` with `module`, `size`, `robot_timestamp`, `robot_path`, `exported_at`, `file`; a `.jpg` also becomes the "Last photo" image (a `.gif` does not: the image entity is `image/jpeg`).
 
+### 5.11 Room action buttons (`rooms.py`; `all` set, provider seam)
+One button per visible room of the map model (live frame, else the selected saved map `/9`) and action. The buttons follow the robot's rooms: `configs(ctx)`, `states(ctx)` and `commands_for(ctx)` are rebuilt every discovery tick, and discovery subscribes the command topics of rooms that appear after it connected (`commands_for` in provider.py).
+
+| Suffix | Component | Name | Press |
+|---|---|---|---|
+| `room_<id>_vacuum`, `room_<id>_mop`, `room_<id>_both` | button | `<Room>: Vacuum`, `<Room>: Mop`, `<Room>: Vacuum and mop` | stores the room's action first (customeClean mode 0 vacuum, 1 mop, 2 vacuum and mop: 6/2 `customeClean`, as `POST /api/rooms/settings`; customised cleaning 4.26 is turned on first when it is off; recorded in `room_edits.jsonl`), then sends the room clean (4/1 piid 1 = 18, piid 10 = `{"selects":[[room,1,suction,water,1]]}`, suction from cached 4.4, water from cached mop pad humidity, defaults 1 and 2). Without cleanset rows in the map model: sets the global cleaning mode (4.23 bits 0-1: 2 vacuum, 1 mop, 0 vacuum and mop) instead, then the room clean |
+
+Unique id `pipe_dreame_<DID>_room_<id>_<action>` (shadow mode: `_shadow_` before the suffix), default entity id `button.<P>_room_<id>_<action>`; command topic `<base>/button/room_<id>_<action>/press` with payload `press`; availability `<base>/availability` and `<base>/avail/room_<id>_<action>`. Hidden rooms get no buttons; the robot's state (cleaning, docked, error) is not checked before the clean is sent.
+
 Trigger (`photo_export.finished_on_dock`): `state` (§5.2) is `charging`, `charging_completed`, `drying`, `dust_bag_drying` or `waiting_for_task` (docked, waiting for a task or the next charging slot), `on_dock`, no `task_open`, not `washing` or `washing_paused`, and the robot online, held for 60 s. 2.1, 3.2 and 4.7 must be cached, and they and 2.2, 4.1, 4.17, 4.25 (when cached) updated after the last robot connect (`robot.connected_at`): a cache from before a reconnect never counts; a pass runs once after start and again after any other state was seen.
 
 ## 6. The map

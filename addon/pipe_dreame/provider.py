@@ -60,6 +60,13 @@ states(ctx) -> {suffix: (state, attributes, available)}
     - attributes: a JSON-able dict, or None for none.
     - available: bool, sent as online/offline on <base>/avail/<suffix>.
 
+commands_for(ctx) -> {key: handler}   (optional: commands that follow the robot's current state)
+    A provider whose entities depend on runtime state (the room action buttons in rooms.py follow the rooms of the
+    robot's map) can define commands_for(ctx) next to the static `commands` dict. It is called like configs(ctx) on
+    every discovery tick; the keys follow the `commands` rules below and the configs use the same command_topic rule.
+    Discovery subscribes the topics of entities that appear after it connected and drops the handlers of topics that
+    went away (the broker subscription stays until the next connect).
+
 commands = {"<component>/<suffix>": async handler(ctx, payload: bytes) -> None}
     One HA command topic each (see command_topic above). A key that is not "<component>/<suffix>" with the rules
     above raises ValueError when Discovery is built; a topic that a built-in entity already uses is never taken

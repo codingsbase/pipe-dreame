@@ -10,6 +10,7 @@ The reset goes through robot.call, so the guard sees it like every other robot c
 import asyncio
 import contextlib
 import dataclasses
+import itertools
 import json
 import logging
 import re
@@ -218,6 +219,27 @@ class Discovery:
     def _provider_name(self, p):
         return str(getattr(p, "name", type(p).__name__))[:32]
 
+    def provider_commands(self, provider):
+        """A provider's command handlers: its static `commands` plus, when it defines `commands_for(ctx)`, the ones
+        that follow the robot's current state (the room action buttons follow the map's rooms). Keys follow the
+        provider.py rules; a bad dynamic key is skipped and logged once."""
+        out = dict(getattr(provider, "commands", {}) or {})
+        dynamic = getattr(provider, "commands_for", None)
+        if dynamic is not None:
+            try:
+                found = dynamic(self.ctx) or {}
+            except Exception as e:  # a broken provider must not stop discovery
+                self._once(f"provider {self._provider_name(provider)} commands", f"skipped ({type(e).__name__})")
+                found = {}
+            for key, handler in found.items():
+                component, _, suffix = key.partition("/") if isinstance(key, str) else ("", "", "")
+                if key.count("/") == 1 and component in PROVIDER_COMPONENTS and SUFFIX.fullmatch(suffix) \
+                        and callable(handler):
+                    out[key] = handler
+                else:
+                    self._once(f"provider {self._provider_name(provider)} command", f"{str(key)[:64]} skipped")
+        return out
+
     def provider_configs(self, did, shadow):
         """Configs of the providers' entities (provider.py); a bad or clashing entity is skipped and logged once."""
         base, prefix, p = f"{BASE}/{did}", self.cfg.discovery_prefix, slug(self.cfg.device_name)
@@ -226,7 +248,7 @@ class Discovery:
         for provider in self.ctx.providers:
             name = self._provider_name(provider)
             with self._part(f"provider {name}"):
-                commands = getattr(provider, "commands", {})
+                commands = self.provider_commands(provider)
                 for component, suffix, config in provider.configs(self.ctx):
                     if component not in PROVIDER_COMPONENTS or not isinstance(suffix, str) \
                             or not SUFFIX.fullmatch(suffix) or suffix in taken or not isinstance(config, dict) \
@@ -437,7 +459,7 @@ class Discovery:
             out[f"{base}/button/{suffix}/press"] = \
                 lambda payload, suffix=suffix: cmd.press(suffix) if payload == b"press" else None
         for provider in self.ctx.providers:
-            for key, handler in getattr(provider, "commands", {}).items():
+            for key, handler in self.provider_commands(provider).items():
                 button = key.startswith("button/")
                 topic = f"{base}/{key}/{'press' if button else 'set'}"
                 if topic not in out:  # a built-in command topic is never taken over
@@ -562,7 +584,7 @@ class Discovery:
             if routes:  # ENTITIES §7.5: QoS 0, its own SUBSCRIBE so the extras one stays as it was
                 conn.send(m.build_subscribe(3, [(t, 0) for t in routes]))
             sent, firmware, provider_cfgs, published = {}, object(), {}, set()
-            last_out = loop.time()
+            last_out, sub_id = loop.time(), itertools.count(4)  # SUBSCRIBE packet ids: 1, 2, 3 are used at connect
             while True:
                 if recheck is not None and loop.time() >= recheck:  # E13: blocked or failed, asked again
                     self._mode = await self._all_mode(did, stored)
@@ -575,6 +597,13 @@ class Discovery:
                 if self._mode is not None and self.ctx.providers:
                     with self._part("provider configs"):
                         pcfgs = self.provider_configs(did, self._mode == "shadow")
+                if self._mode is not None and self.ctx.providers and pcfgs != provider_cfgs:
+                    # provider entities changed (e.g. rooms appeared or went away): follow their command topics
+                    fresh = self.routes(did)
+                    added = [t for t in fresh if t not in routes]
+                    routes = fresh
+                    if added:
+                        conn.send(m.build_subscribe(next(sub_id), [(t, 0) for t in added]))
                 # E11 waits for the robot's first full read when providers exist: their entities follow the cache
                 sweep = not cleared and (self._mode is None or not self.ctx.providers or self.robot.polled)
                 # the device block carries the firmware version; provider entities appear as the cache fills

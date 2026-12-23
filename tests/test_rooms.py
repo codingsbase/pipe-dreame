@@ -31,6 +31,7 @@ class FakeCtx:
     def __init__(self, m=None, custom=1, code=0):
         self.map = model() if m is None else m
         self.values = {(4, 26): custom}
+        self.cache = {}
         self.calls = []
         self.code = code
 
@@ -438,7 +439,100 @@ def test_get_rooms_full_fields(prov):
 
 def test_provider_shape(prov):
     assert prov.poll == ((4, 26),) and prov.commands == {} and prov.send_commands == {}
-    assert list(prov.configs(None)) == [] and prov.states(None) == {}
+    assert list(prov.configs(None)) == [] and prov.states(None) == {} and prov.commands_for(None) == {}
+
+
+# ---------- room action buttons (HA buttons: vacuum / mop / vacuum and mop per room) ----------
+
+def press(p, ctx, room, key):
+    return run(p.commands_for(ctx)[f"button/room_{room}_{key}"](ctx, b"press"))
+
+
+def test_room_buttons_follow_the_visible_rooms(prov):
+    ctx = FakeCtx(model(delsr=[3]))
+    cfgs = list(prov.configs(ctx))
+    assert [c[:2] for c in cfgs] == [
+        ("button", "room_1_vacuum"), ("button", "room_1_mop"), ("button", "room_1_both"),
+        ("button", "room_2_vacuum"), ("button", "room_2_mop"), ("button", "room_2_both")]
+    by = {s: cfg for _, s, cfg in cfgs}
+    assert by["room_1_vacuum"] == {"name": "Living Room: Vacuum", "icon": "mdi:robot-vacuum"}
+    assert by["room_1_mop"]["name"] == "Living Room: Mop" and by["room_1_both"]["name"] == "Living Room: Vacuum and mop"
+    assert set(prov.states(ctx)) == {s for _, s, _ in cfgs}
+    assert all(v == (None, None, True) for v in prov.states(ctx).values())
+    assert set(prov.commands_for(ctx)) == {f"button/{s}" for _, s, _ in cfgs}
+    empty = FakeCtx()
+    empty.map = None
+    assert list(prov.configs(empty)) == [] and prov.commands_for(empty) == {}
+
+
+def test_room_button_press_sets_the_action_then_cleans(prov, tmp_path):
+    ctx = FakeCtx()
+    press(prov, ctx, 1, "mop")  # Living Room -> mop (mode 1), then the room clean
+    assert ctx.calls[0][0] == "action" and ctx.sent(0) == {"customeClean": [[1, 1, 16, 1, 1, 33], ROWS[1], ROWS[2]]}
+    method, params = ctx.calls[1]
+    assert (method, params["siid"], params["aiid"]) == ("action", 4, 1)
+    assert params["in"] == [{"piid": 1, "value": 18},
+                            {"piid": 10, "value": '{"selects":[[1,1,1,2,1]]}'}]  # defaults: suction 1, water 2
+    (line,) = journal(tmp_path)
+    assert line["kind"] == "customeClean"
+    assert line["payload"] == {"customeClean": [[1, 1, 16, 1, 1, 33], ROWS[1], ROWS[2]]}
+
+
+def test_room_button_press_uses_cache_suction_and_water(prov):
+    ctx = FakeCtx()
+    ctx.cache = {(4, 4): (3, 0), (28, 1): (27, 0)}
+    press(prov, ctx, 2, "both")
+    assert ctx.sent(0) == {"customeClean": [ROWS[0], [2, 2, 5, 2, 2, 7], ROWS[2]]}
+    assert ctx.calls[1][1]["in"][1] == {"piid": 10, "value": '{"selects":[[2,1,3,3,1]]}'}
+
+
+def test_room_button_turns_customised_cleaning_on_when_off(prov):
+    ctx = FakeCtx(custom=0)
+    press(prov, ctx, 3, "vacuum")
+    assert ctx.calls[0] == ("set_properties", [{"siid": 4, "piid": 26, "value": 1}])
+    assert ctx.sent(1) == {"customeClean": [ROWS[0], ROWS[1], [3, 0, 27, 1, 0, 0]]}
+    assert ctx.calls[2][1]["in"] == [{"piid": 1, "value": 18}, {"piid": 10, "value": '{"selects":[[3,1,1,2,1]]}'}]
+
+
+def test_room_button_without_room_settings_sets_the_global_mode(tmp_path):
+    tail = {k: v for k, v in TAIL.items() if k != "cleanset"}
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: model(tail))
+    ctx = FakeCtx()
+    ctx.map = None
+    ctx.values[(4, 23)] = 0x030000  # mode bits 0 (sweeping and mopping), the other bytes kept
+    assert run(p.clean_room(ctx, 1, 0)) is True  # vacuum -> 4.23 bits 2
+    assert ctx.calls[0] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030002}])
+    assert ctx.calls[1][1]["in"][0] == {"piid": 1, "value": 18}
+    assert journal(tmp_path) == []  # no map edit: nothing to undo
+    assert run(p.clean_room(ctx, 1, 1)) is True  # mop -> bits 1
+    assert ctx.calls[2] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030001}])
+    assert run(p.clean_room(ctx, 1, 2)) is True  # both -> bits 0
+    assert ctx.calls[4] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030000}])
+
+
+def test_room_button_without_cleanset_and_bad_input_refuses(tmp_path):
+    tail = {k: v for k, v in TAIL.items() if k != "cleanset"}
+    p = rooms.Rooms(Store(tmp_path), saved_model=lambda: model(tail))
+    ctx = FakeCtx()
+    ctx.map = None
+    assert run(p.clean_room(ctx, 1, 0)) is False and ctx.calls == []  # 4.23 unknown: nothing sent
+    ctx.values[(4, 23)] = 0x030000
+    assert run(p.clean_room(ctx, 9, 0)) is False and ctx.calls == []  # unknown room
+    ctx.map = model(delsr=[3])
+    assert run(p.clean_room(ctx, 3, 0)) is False and ctx.calls == []  # hidden room
+    assert run(p.clean_room(ctx, 1, 7)) is False and ctx.calls == []  # not an action
+
+
+def test_room_button_robot_refusing_the_edit_sends_no_clean(prov, tmp_path):
+    ctx = FakeCtx(code=5)
+    press(prov, ctx, 1, "mop")
+    assert len(ctx.calls) == 1 and journal(tmp_path) == []  # 6/2 answered code 5: no clean, nothing recorded
+
+
+def test_room_button_payload_must_be_press(prov):
+    ctx = FakeCtx()
+    run(prov.commands_for(ctx)["button/room_1_vacuum"](ctx, b"ON"))
+    assert ctx.calls == []
 
 
 # ---------- through the real guard ----------

@@ -1,5 +1,15 @@
 """Per-room cleaning settings, cleaning order and floor material (PHASE2 §A5, §E F6). Class R: "ha" routes only,
-no MQTT entity and no send_command (PHASE2 §B4: class R has no entity).
+no send_command; plus the room action buttons (HA `button` entities per room: Vacuum, Mop, Vacuum and mop) that
+start a room clean in that action.
+
+Room action buttons (provider seam entities, `all` set): for every visible room of the map model (live, else the
+saved map) three buttons `room_<id>_vacuum`, `room_<id>_mop`, `room_<id>_both` ("<Room>: Vacuum" ...). A press runs
+`clean_room(ctx, room, mode)`: mode 0 vacuum | 1 mop | 2 vacuum and mop. With cleanset rows in the model the room's
+mode is stored in customeClean first (6/2, same as the app and POST /api/rooms/settings; customised cleaning 4.26 is
+turned on when it is off), then the room clean goes out (4/1 piid 1 = 18, piid 10 = {"selects": [[room, 1, suction,
+water, 1]]}, the same command as vacuum.send_command clean_segment). Without cleanset rows (a saved map may have
+none) the global cleaning mode (4.23 bits 0-1: 2 vacuum, 1 mop, 0 vacuum and mop) is set and the room clean is sent.
+The command topics are dynamic (`commands_for(ctx)`): discovery subscribes the topics of rooms that appear later.
 
 Source of truth: the map model in `ctx.map` (mapdata.Model of the live frame, set by slice W; None until then), else
 the selected saved map of upload /9 (`saved_model`, for the rooms, the order and whatever `cleanset` its tail carries;
@@ -61,17 +71,29 @@ providers list (store = the add-on's store.Store). The second argument returns t
 """
 import asyncio
 import json
+import logging
 import time
 
+from . import entities as ent
 from . import mapdata, replies
+from .commands import FAN, ROOM_CLEAN, WATER_LEVEL, RateLimited
 from .store import _append_line
+
+log = logging.getLogger(__name__)
 
 JOURNAL = "room_edits.jsonl"
 _now = time.monotonic
 CUSTOMISED_CLEANING = (4, 26)
+CLEANING_MODE = (4, 23)
 MAP_EDIT = (6, 2)
 WATER = {1: 5, 2: 16, 3: 27}  # level -> raw wetness [T dreame/device.py:7756-7767, low/mid/high 5/16/27]
 LEVEL = {v: k for k, v in WATER.items()}
+# room action buttons: suffix tail -> customeClean mode (0 vacuum, 1 mop, 2 vacuum and mop)
+ACTIONS = {"vacuum": 0, "mop": 1, "both": 2}
+ACTION_LABELS = {0: "Vacuum", 1: "Mop", 2: "Vacuum and mop"}
+ACTION_ICONS = {0: "mdi:robot-vacuum", 1: "mdi:water", 2: "mdi:robot-vacuum-variant"}
+# customeClean mode -> 4.23 bits 0-1 when the model has no cleanset rows: 2 sweeping, 1 mopping, 0 sweeping and mopping
+GLOBAL_MODE = {0: 2, 1: 1, 2: 0}  # [T dreame/types.py MODE_BITS, as entities.MODE_BITS]
 # body key -> (allowed, row index, bit shift, bit width or None for the whole value). [T dreame/device.py:7238-7251]
 # for the first three; mode, packed value 5 and mop temperature from map.md CustomCleanPage (the app's own form)
 SETTINGS = {"suction": (range(0, 4), 1, 0, None), "water": (WATER, 2, 0, None), "wetness": (range(1, 33), 2, 0, None),
@@ -150,11 +172,86 @@ class Rooms:
             ("POST", "/api/rooms/floor"): (self._route(self._floor), "ha"),
         }
 
+    # ---- room action buttons (provider seam: one per visible room and action) ----
+
+    def _room_buttons(self, m):
+        """[(suffix, room, mode)] for the buttons of every visible room of the model (none without a model)."""
+        if not isinstance(m, dict):
+            return []
+        return [(f"room_{r['id']}_{key}", r, mode) for r in m["rooms"].values() if not r["hidden"]
+                for key, mode in ACTIONS.items()]
+
     def configs(self, ctx):
-        return ()
+        m, _ = self._models(ctx) if ctx is not None else (None, None)
+        return [("button", suffix, {"name": f"{r['name']}: {ACTION_LABELS[mode]}", "icon": ACTION_ICONS[mode]})
+                for suffix, r, mode in self._room_buttons(m)]
 
     def states(self, ctx):
-        return {}
+        m, _ = self._models(ctx) if ctx is not None else (None, None)
+        return {suffix: (None, None, True) for suffix, _, _ in self._room_buttons(m)}
+
+    def commands_for(self, ctx):
+        """Button handlers of the current rooms (`button/<suffix>` -> press handler). Dynamic: discovery subscribes
+        the topics of rooms that appear after it connected (provider.py: commands_for(ctx))."""
+        m, _ = self._models(ctx) if ctx is not None else (None, None)
+        return {f"button/{suffix}": self._button(r["id"], mode) for suffix, r, mode in self._room_buttons(m)}
+
+    def _button(self, room, mode):
+        async def press(ctx, payload):
+            if payload == b"press":
+                try:
+                    await self.clean_room(ctx, room, mode)
+                except RateLimited:
+                    log.info("room action %s/%s not sent: rate limited", room, mode)
+        return press
+
+    async def clean_room(self, ctx, room, mode):
+        """Start a room clean with one action: mode 0 vacuum, 1 mop, 2 vacuum and mop. With cleanset rows in the map
+        model the room's mode is stored in customeClean first (6/2, as the app; customised cleaning 4.26 is turned
+        on when it is off), then the room clean goes out (4/1 mode 18). Without cleanset rows the global cleaning
+        mode (4.23 bits 0-1) is set instead. Returns True once the clean command was sent."""
+        m, _ = self._models(ctx)
+        r = m["rooms"].get(str(room)) if isinstance(m, dict) else None
+        if r is None or r["hidden"] or mode not in GLOBAL_MODE:
+            log.info("room action %s/%s refused: no map or unknown or hidden room", room, mode)
+            return False
+        async with self._lock:
+            try:
+                edit = self._settings_edit(m, {"room": room, "mode": mode})
+                why = None
+            except Refused as e:
+                edit, why = None, e.error
+            if edit is not None:  # per-room settings: set the action, make sure 4.26 is on, then clean
+                if ctx.value(*CUSTOMISED_CLEANING) not in (1, True):
+                    await ctx.call("set_properties", [{"siid": CUSTOMISED_CLEANING[0], "piid": CUSTOMISED_CLEANING[1],
+                                                       "value": 1}], key=("room_action", "custom"))
+                    log.info("room action: customised cleaning (4.26) turned on")
+                overlays, kind, payload, before = edit
+                status, body = await self._send(ctx, m, overlays, kind, payload, before)
+                if status != 200:
+                    log.info("room action %s/%s: the settings edit was refused (%s)", room, mode, body.get("error"))
+                    return False
+            else:  # no per-room settings: the global cleaning mode decides vacuum, mop or both
+                group = ctx.value(*CLEANING_MODE)
+                if type(group) is not int or not 0 <= group <= 0xFFFFFFFF:
+                    log.info("room action %s/%s refused: %s, and cleaning mode 4.23 unknown", room, mode, why)
+                    return False
+                await ctx.call("set_properties", [{"siid": CLEANING_MODE[0], "piid": CLEANING_MODE[1],
+                                                   "value": (group & ~3) | GLOBAL_MODE[mode]}],
+                               key=("room_action", "mode"))
+            c = ctx.cache
+            suction = ent.num(c, FAN)
+            suction = suction if suction in range(4) else 1
+            water = WATER_LEVEL.get(ent.select(c, "mop_pad_humidity")[0], 2)
+            selects = json.dumps({"selects": [[room, 1, suction, water, 1]]}, separators=(",", ":"))
+            result = await ctx.call("action", {"siid": 4, "aiid": 1, "in": [
+                {"piid": 1, "value": ROOM_CLEAN}, {"piid": 10, "value": selects}]}, key=("room_action", "clean"))
+        code = result.get("code") if isinstance(result, dict) else None
+        if code != 0:
+            log.info("room action %s/%s: the robot refused the clean (code %s)", room, mode, code)
+            return False
+        log.info("room action sent: room %s, mode %s", room, mode)
+        return True
 
     def _models(self, ctx):
         """(model, source): the live map model when there is one, else the selected saved map of upload /9, else
@@ -213,6 +310,12 @@ class Rooms:
         room = _room(m, body)
         if ctx.value(*CUSTOMISED_CLEANING) not in (1, True):
             raise Refused(409, "customised cleaning (4.26) is off")
+        return self._settings_edit(m, body)
+
+    def _settings_edit(self, m, body):
+        """The customeClean edit of one room (body keys and values already checked; 4.26 not checked here: the room
+        buttons turn it on first). Raises Refused when the map model lacks the room settings."""
+        room = _room(m, body)
         before = self._current(m, "customeClean", "customeClean")
         rows = {row[0]: row for row in (before or {}).get("customeClean", [])}
         if any(not r["hidden"] and r["id"] not in rows for r in m["rooms"].values()) or room["id"] not in rows:
@@ -293,6 +396,25 @@ class Rooms:
 
     # ---- routes ----
 
+    async def _send(self, ctx, m, overlays, kind, payload, before):
+        """Send one built edit (6/2), keep the overlay and append the undo line. Returns (status, body)."""
+        seen_in = self._floor_model(m) if kind == "nsm" else m
+        seen = [(key, mapdata.inverse(seen_in, kind, ids), shown) for key, ids, shown in overlays]
+        value = json.dumps(payload, separators=(",", ":"))
+        result = await ctx.call("action", {"siid": MAP_EDIT[0], "aiid": MAP_EDIT[1],
+                                           "in": [{"piid": 4, "value": value}]})
+        code = result.get("code") if isinstance(result, dict) else None
+        if code != 0:
+            return 502, {"ok": False, "error": "robot refused the edit", "code": code}
+        status, refused = replies.map_edit_reply(result)  # PLAN3 B2: out piid 6 > 0 with code 0
+        if status == replies.REFUSED:
+            return 502, {"ok": False, "error": "robot refused the edit", "code": code, "value": refused}
+        for key, value_seen, shown in seen:
+            self._last[key] = (value_seen, shown, _now())
+        line = {"time": int(time.time()), "kind": kind, "payload": payload, "inverse": before}
+        _append_line(self.store.root / JOURNAL, json.dumps(line, separators=(",", ":")).encode())
+        return 200, {"ok": True, "sent": payload}
+
     def _route(self, build):
         async def handler(ctx, req, body):
             async with self._lock:
@@ -303,22 +425,8 @@ class Rooms:
                     overlays, kind, payload, before = build(ctx, m, body)
                 except Refused as e:
                     return e.status, {"ok": False, "error": e.error}, {}
-                seen_in = self._floor_model(m) if kind == "nsm" else m
-                seen = [(key, mapdata.inverse(seen_in, kind, ids), shown) for key, ids, shown in overlays]
-                value = json.dumps(payload, separators=(",", ":"))
-                result = await ctx.call("action", {"siid": MAP_EDIT[0], "aiid": MAP_EDIT[1],
-                                                   "in": [{"piid": 4, "value": value}]})
-                code = result.get("code") if isinstance(result, dict) else None
-                if code != 0:
-                    return 502, {"ok": False, "error": "robot refused the edit", "code": code}, {}
-                status, refused = replies.map_edit_reply(result)  # PLAN3 B2: out piid 6 > 0 with code 0
-                if status == replies.REFUSED:
-                    return 502, {"ok": False, "error": "robot refused the edit", "code": code, "value": refused}, {}
-                for key, value_seen, shown in seen:
-                    self._last[key] = (value_seen, shown, _now())
-                line = {"time": int(time.time()), "kind": kind, "payload": payload, "inverse": before}
-                _append_line(self.store.root / JOURNAL, json.dumps(line, separators=(",", ":")).encode())
-                return 200, {"ok": True, "sent": payload}, {}
+                status, answer = await self._send(ctx, m, overlays, kind, payload, before)
+                return status, answer, {}
         return handler
 
     async def on_get(self, ctx, req, body):
