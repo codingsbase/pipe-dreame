@@ -1,8 +1,10 @@
-"""The map page (PHASE2 §E F8): serves map.html, map.css and map.js to the ingress proxy only, and the read-only
-geometry the page draws (GET /api/map, GET /api/map/image).
+"""The map page (PHASE2 §E F8): serves map.html, map.css, map.js and the app icon (map-icon.png; own path because
+the setup page serves the same picture as /icon.png) to the ingress proxy only, and the read-only geometry the page
+draws (GET /api/map, GET /api/map/image).
 
 The page is plain HTML, CSS and vanilla JS with relative URLs only (ingress prefixes the path), served at the ingress
-root depth like the setup page: "/map", "/map.css", "/map.js". Loading it only reads; every change is a button press.
+root depth like the setup page: "/map", "/map.css", "/map.js", "/map-icon.png". Loading it only reads; every change
+is a button press.
 It calls the routes of mapedit.MapEdit (class R incl. thresholds, curtains, low_lying, carpets, carpets/cleanset,
 furniture, floor_plan/wall, floor_plan/reset and GET multi_floor; vault; class X incl. x/multi_floor, which takes no typed name),
 rooms.Rooms (never order/clear's route), shortcuts.Shortcuts (delete with the typed name; no run route: running stays the
@@ -45,13 +47,14 @@ from .. import entities, mapdata, mapimg
 
 _DIR = Path(__file__).parent
 _CSP = "default-src 'self'; object-src 'none'; base-uri 'none'"  # the page has no inline script or style
-_TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript"}
+_TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript", "png": "image/png"}
 ROOM_TYPES = {str(k): v for k, v in mapimg.ROOM_TYPE_NAMES.items() if k}
 
 
 def _file(name):
+    ext = name.rsplit(".", 1)[1]
     body = (_DIR / name).read_bytes()
-    headers = {"Content-Type": f"{_TYPES[name.rsplit('.', 1)[1]]}; charset=utf-8", "Cache-Control": "no-store",
+    headers = {"Content-Type": _TYPES[ext] + ("" if ext == "png" else "; charset=utf-8"), "Cache-Control": "no-store",
                "X-Content-Type-Options": "nosniff", "Content-Security-Policy": _CSP}
 
     async def handler(ctx, req, body_):
@@ -111,6 +114,7 @@ class MapPage:
         self.routes = {("GET", "/map"): (_file("map.html"), "ingress"),
                        ("GET", "/map.css"): (_file("map.css"), "ingress"),
                        ("GET", "/map.js"): (_file("map.js"), "ingress"),
+                       ("GET", "/map-icon.png"): (_file("icon.png"), "ingress"),
                        ("GET", "/api/map"): (self._map, "ha"),
                        ("GET", "/api/map/image"): (self._image, "ha")}
 

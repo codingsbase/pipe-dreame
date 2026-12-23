@@ -81,7 +81,9 @@ def test_no_external_url(name):
 
 def test_html_references_only_its_own_assets():
     refs = re.findall(r'\b(?:src|href|action|formaction)\s*=\s*"([^"]*)"', HTML)
-    assert sorted(refs) == ["map", "setup.css", "setup.js"]  # relative: ingress prefixes the path; "map" = MapPage
+    # relative: ingress prefixes the path; "map" = MapPage; logo.png (page header) and icon.png (favicon) are served too
+    assert sorted(refs) == ["icon.png", "logo.png", "map", "setup.css", "setup.js"]
+    assert '<img class="logo" src="logo.png"' in HTML and '<link rel="icon" type="image/png" href="icon.png">' in HTML
 
 
 def test_no_inline_script_style_or_handlers():
@@ -395,7 +397,8 @@ def test_provider_shape():
     p = page.SetupPage()
     assert p.poll == () and p.commands == {} and p.send_commands == {}
     assert p.configs(None) == () and p.states(None) == {}
-    assert set(p.routes) == {("GET", "/"), ("GET", "/setup"), ("GET", "/setup.css"), ("GET", "/setup.js")}
+    assert set(p.routes) == {("GET", "/"), ("GET", "/setup"), ("GET", "/setup.css"), ("GET", "/setup.js"),
+                             ("GET", "/logo.png"), ("GET", "/icon.png")}
     assert {cls for _, cls in p.routes.values()} == {"ingress"}
 
 
@@ -407,7 +410,7 @@ def test_served_under_the_ingress_prefix_to_ingress_only(monkeypatch):
             denied = await http_request(port, "GET", "/api/hassio_ingress/tok/setup.js", tls=False)
             monkeypatch.setattr(web, "INGRESS_PEERS", {"127.0.0.1"})  # the test client stands in for the proxy
             got = {p: await http_request(port, "GET", "/api/hassio_ingress/tok" + p, tls=False)
-                   for p in ("/", "/setup", "/setup.css", "/setup.js")}
+                   for p in ("/", "/setup", "/setup.css", "/setup.js", "/logo.png", "/icon.png")}
             post = await http_request(port, "POST", "/api/hassio_ingress/tok/setup.js", b"{}",
                                       {"Content-Type": "application/json"}, tls=False)
         finally:
@@ -417,9 +420,12 @@ def test_served_under_the_ingress_prefix_to_ingress_only(monkeypatch):
     assert denied[0] == 403
     assert got["/"][2] == got["/setup"][2] == HTML.encode()
     assert got["/setup.css"][2] == CSS.encode() and got["/setup.js"][2] == JS.encode()
+    assert got["/logo.png"][2] == (UI / "logo.png").read_bytes() and got["/logo.png"][2][:8] == b"\x89PNG\r\n\x1a\n"
+    assert got["/icon.png"][2] == (UI / "icon.png").read_bytes() and got["/icon.png"][2][:8] == b"\x89PNG\r\n\x1a\n"
     types = {p: r[1]["content-type"] for p, r in got.items()}
     assert types == {"/": "text/html; charset=utf-8", "/setup": "text/html; charset=utf-8",
-                     "/setup.css": "text/css; charset=utf-8", "/setup.js": "text/javascript; charset=utf-8"}
+                     "/setup.css": "text/css; charset=utf-8", "/setup.js": "text/javascript; charset=utf-8",
+                     "/logo.png": "image/png", "/icon.png": "image/png"}
     for _, headers, _ in got.values():
         assert headers["cache-control"] == "no-store" and headers["x-content-type-options"] == "nosniff"
         assert "default-src 'self'" in headers["content-security-policy"]

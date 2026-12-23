@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.png" alt="Pipe Dreame logo" width="420"></p>
+
 # Pipe Dreame (Home Assistant add-on)
 
 Pipe Dreame stands in for the Dreame cloud on your own network. It runs the MQTT broker your robot connects to, the plain HTTP server that takes the robot's map and photo uploads, and (optional) the hub for real-time video. Home Assistant entities come over MQTT discovery. The HTTPS API for the Tasshack integration is off unless you turn `integration_api` on.

@@ -1,3 +1,5 @@
+<p align="center"><img src="addon/logo.png" alt="Pipe Dreame logo" width="420"></p>
+
 # Pipe Dreame
 
 **Your Dreame robot vacuum in Home Assistant, fully local.**<br>

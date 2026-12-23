@@ -1,8 +1,10 @@
-"""The setup page (PHASE2 §D, slice O4): serves setup.html, setup.css and setup.js to the ingress proxy only.
+"""The setup page (PHASE2 §D, slice O4): serves setup.html, setup.css, setup.js and the app logo files (logo.png,
+icon.png) to the ingress proxy only.
 
 The page is plain HTML, CSS and vanilla JS with relative URLs only (ingress prefixes the path), so it must be served
-at the ingress root depth: "/" (what the ingress panel opens), "/setup", "/setup.css", "/setup.js". Loading it only
-reads (GET /api/setup/status and GET /api/setup/preflight); every change is a button press.
+at the ingress root depth: "/" (what the ingress panel opens), "/setup", "/setup.css", "/setup.js", "/logo.png",
+"/icon.png". Loading it only reads (GET /api/setup/status and GET /api/setup/preflight); every change is a button
+press.
 
 The page calls the O3 routes of onboard.Onboard, and two routes slice W adds:
     GET  /api/setup/preflight   {"ok": true, "checks": [preflight.Result.as_dict(), ...]} from preflight.run_all
@@ -17,12 +19,13 @@ from pathlib import Path
 
 _DIR = Path(__file__).parent
 _CSP = "default-src 'self'; object-src 'none'; base-uri 'none'"  # the page has no inline script or style
-_TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript"}
+_TYPES = {"html": "text/html", "css": "text/css", "js": "text/javascript", "png": "image/png"}
 
 
 def _file(name):
+    ext = name.rsplit(".", 1)[1]
     body = (_DIR / name).read_bytes()
-    headers = {"Content-Type": f"{_TYPES[name.rsplit('.', 1)[1]]}; charset=utf-8", "Cache-Control": "no-store",
+    headers = {"Content-Type": _TYPES[ext] + ("" if ext == "png" else "; charset=utf-8"), "Cache-Control": "no-store",
                "X-Content-Type-Options": "nosniff", "Content-Security-Policy": _CSP}
 
     async def handler(ctx, req, body_):
@@ -40,7 +43,9 @@ class SetupPage:
         html = _file("setup.html")
         self.routes = {("GET", "/"): (html, "ingress"), ("GET", "/setup"): (html, "ingress"),
                        ("GET", "/setup.css"): (_file("setup.css"), "ingress"),
-                       ("GET", "/setup.js"): (_file("setup.js"), "ingress")}
+                       ("GET", "/setup.js"): (_file("setup.js"), "ingress"),
+                       ("GET", "/logo.png"): (_file("logo.png"), "ingress"),
+                       ("GET", "/icon.png"): (_file("icon.png"), "ingress")}
 
     def configs(self, ctx):
         return ()

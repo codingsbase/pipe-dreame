@@ -114,7 +114,11 @@ def test_external_url_check_catches_a_poisoned_sample():
 
 def test_html_references_only_its_own_assets():
     refs = re.findall(r'\b(?:src|href|action|formaction)\s*=\s*"([^"]*)"', HTML)
-    assert sorted(refs) == ["map.css", "map.js"]  # relative: ingress prefixes the path
+    # relative: ingress prefixes the path; map-icon.png is the header icon and the favicon (own path: the setup
+    # page serves the same picture as /icon.png)
+    assert sorted(refs) == ["map-icon.png", "map-icon.png", "map.css", "map.js"]
+    assert '<img class="brand" src="map-icon.png"' in HTML
+    assert '<link rel="icon" type="image/png" href="map-icon.png">' in HTML
 
 
 def test_no_inline_script_style_or_handlers():
@@ -485,6 +489,7 @@ def test_provider_shape():
     assert p.configs(None) == () and p.states(None) == {}
     assert {k: cls for k, (_, cls) in p.routes.items()} == {
         ("GET", "/map"): "ingress", ("GET", "/map.css"): "ingress", ("GET", "/map.js"): "ingress",
+        ("GET", "/map-icon.png"): "ingress",
         ("GET", "/api/map"): "ha", ("GET", "/api/map/image"): "ha"}
 
 
@@ -558,16 +563,18 @@ def test_served_under_the_ingress_prefix_to_ingress_only(monkeypatch, tmp_path):
             data = await http_request(port, "GET", "/api/hassio_ingress/tok/api/map", tls=False)  # loopback = ha
             monkeypatch.setattr(web, "INGRESS_PEERS", {"127.0.0.1"})  # the test client stands in for the proxy
             got = {p: await http_request(port, "GET", "/api/hassio_ingress/tok" + p, tls=False)
-                   for p in ("/map", "/map.css", "/map.js")}
+                   for p in ("/map", "/map.css", "/map.js", "/map-icon.png")}
         finally:
             await httpd.stop(server)
         return denied, data, got
     denied, data, got = asyncio.run(go())
     assert denied[0] == 403 and data[0] == 200 and json.loads(data[2])["map_id"] == 7
     assert got["/map"][2] == HTML.encode() and got["/map.css"][2] == CSS.encode() and got["/map.js"][2] == JS.encode()
+    assert got["/map-icon.png"][2] == (Path(page.__file__).parent / "icon.png").read_bytes()
+    assert got["/map-icon.png"][2][:8] == b"\x89PNG\r\n\x1a\n"
     assert {p: r[1]["content-type"] for p, r in got.items()} == {
         "/map": "text/html; charset=utf-8", "/map.css": "text/css; charset=utf-8",
-        "/map.js": "text/javascript; charset=utf-8"}
+        "/map.js": "text/javascript; charset=utf-8", "/map-icon.png": "image/png"}
     for _, headers, _ in got.values():
         assert headers["cache-control"] == "no-store" and headers["x-content-type-options"] == "nosniff"
         assert "default-src 'self'" in headers["content-security-policy"]

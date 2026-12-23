@@ -2,6 +2,11 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.5.1
+
+- App logo: `addon/icon.png` (128 × 128, square version) and `addon/logo.png` (600 × 300 banner from the wide version) for the Home Assistant add-on store, the installed-apps list and the add-on page; the banner is also at the top of the README.
+- The add-on's own pages use the logo too: the setup page shows the banner (`/logo.png`) above its title and the icon as favicon (`/icon.png`); the map page shows the icon as favicon and next to its heading (`/map-icon.png`, own path because provider routes are unique). Both page providers serve the PNGs with `Content-Type: image/png`.
+
 ## 0.5.0
 
 - **Room action buttons for dashboards:** three Home Assistant `button` entities per visible room of the robot's map (live frame, else the saved map from upload `/9`): `button.<prefix>_room_<id>_vacuum`, `…_mop` and `…_both` ("Kitchen: Vacuum", "Kitchen: Mop", "Kitchen: Vacuum and mop"), published over MQTT discovery (`all` set). A press stores the room's action in `customeClean` (turns customised cleaning 4.26 on first when it is off; undo line in `room_edits.jsonl`) and sends the room clean (4/1 mode 18, `selects` with the room, 1 pass, cached suction and mop pad humidity); without cleanset rows in the map model it sets the global cleaning mode (4.23 bits 0-1) instead and then sends the room clean.
