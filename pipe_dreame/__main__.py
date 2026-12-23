@@ -535,7 +535,7 @@ def _extra_robot(app, cfg, store, setup_mode):
         station.Station(robot, store),
         settings.Settings(),
         robot_gallery := gallery.Gallery(store, forward.saved_map_file, cfg.obstacle_photos),
-        rooms.Rooms(store, sel, model),
+        rooms.Rooms(store, sel, model, ha_areas=say.ha_areas),
         edit,
         shortcuts.Shortcuts(guard, store, sel, model),
         cruise.Cruise(sel),
@@ -634,7 +634,8 @@ async def start(cfg, root, host=None):
         station.Station(robot, store),  # before settings: on a shared suffix the first provider wins (provider.py)
         settings.Settings(),
         app_gallery := gallery.Gallery(store, forward.saved_map_file, cfg.obstacle_photos),
-        rooms.Rooms(store, sel, functools.partial(rooms.selected_model, forward.saved_map_file)),  # nsm: map id, /9
+        rooms.Rooms(store, sel, functools.partial(rooms.selected_model, forward.saved_map_file),  # nsm: map id, /9
+                    ha_areas=say.ha_areas),
         edit,
         onboard.Onboard(store, options, camera=camera),  # the camera PIN routes (PLAN3 slice D)
         app.setup_routes,

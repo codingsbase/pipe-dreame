@@ -2,6 +2,11 @@
 
 Earlier versions, from 0.1.6 (public on 5 December 2026), are in the git history. Entries below 0.4.0 are upstream `mova-local-ha`'s history, kept as it was (their links point to the upstream repository).
 
+## 0.6.0
+
+- **Room actions mapped to Home Assistant areas:** setup page step 7 adds a Home Assistant area select per robot room. `GET /api/rooms/areas` lists Home Assistant's areas (`GET /api/areas` through the Supervisor, or `ha_url` and `ha_token` without the Supervisor) and the saved mapping; `POST /api/rooms/areas` `{"room": id, "area_id": "..." | null}` saves or clears one mapping in `/data/room_areas.json` (0600). A mapped room's three dashboard buttons use the area's name (`Kitchen: Vacuum`, ...) instead of the robot's room name; unmapped rooms keep the robot name. `GET /api/rooms` includes each room's `area`. Home Assistant's own entity setting "Map vacuum segments to areas" (`vacuum.clean_area`) is separate and unchanged: that maps areas for cleaning, while the step 7 mapping names the room action buttons.
+- **Fix: room action "Vacuum" no longer mops when customised cleaning is on.** The robot ignores the global cleaning mode (4.23) while customised cleaning (4.26) is on. With cleanset rows the room button now sets 4.26 on, writes the room's `customeClean` mode and also sets 4.23 to the same action, so a stale 4.26 reading cannot leave the robot on another mode. Without cleanset rows it turns 4.26 off before setting 4.23 and sending the room clean (the fallback used to change 4.23 only, which the robot ignored while 4.26 was on). Logged as "customised cleaning (4.26) turned off: the room has no settings" when that happens.
+
 ## 0.5.1
 
 - App logo: `addon/icon.png` (128 × 128, square version) and `addon/logo.png` (600 × 300 banner from the wide version) for the Home Assistant add-on store, the installed-apps list and the add-on page; the banner is also at the top of the README.

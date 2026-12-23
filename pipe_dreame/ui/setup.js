@@ -230,7 +230,8 @@ async function post(path, body, asFile) {
 
 const S = {status: null, statusCode: 0, statusError: "", checks: null, checksCode: 0, names: [], token: null,
            boot: null, restartPending: false, fill: true, access: null,
-           rooms: null, roomsCode: 0, roomsBusy: false};
+           rooms: null, roomsCode: 0, roomsBusy: false,
+           areas: null, areasError: ""};
 
 function $(id) { return document.getElementById(id); }
 
@@ -278,8 +279,18 @@ async function loadRooms() {
   S.rooms = res.status === 200 && res.data && typeof res.data === "object" ? res.data : null;
 }
 
+// Home Assistant's areas and the robot-room -> area mapping (the lookup is optional; the page still loads
+// without it and the room action buttons keep working).
+async function loadAreas() {
+  const res = await get("api/rooms/areas");
+  const data = res.status === 200 && res.data && typeof res.data === "object" ? res.data : null;
+  S.areas = {areas: data && Array.isArray(data.areas) ? data.areas : [],
+             mapping: data && data.mapping && typeof data.mapping === "object" ? data.mapping : {}};
+  S.areasError = data ? String(data.error || "") : `HTTP ${res.status || "no answer"}`;
+}
+
 async function refresh(fresh) {
-  await Promise.all([loadStatus(), loadChecks(fresh), loadRooms()]);
+  await Promise.all([loadStatus(), loadChecks(fresh), loadRooms(), loadAreas()]);
   noteRestart();
   render();
 }
@@ -759,6 +770,8 @@ function renderRooms() {
     "vendor app), then read the rooms again.");
   if (Array.isArray(info.pending) && info.pending.length) notes.push("Waiting for the robot to confirm: " +
     info.pending.join(", ") + ".");
+  if (S.areasError) notes.push("Home Assistant areas could not be read (" + S.areasError +
+    "): room mapping is not available right now.");
   say("rooms-note", notes.join(" "));
   $("btn-rooms-custom").hidden = info.customized_cleaning !== false;
   if (!info.map) return;
@@ -769,6 +782,34 @@ function renderRooms() {
     li.append(el("div", "room-current", "Action on the robot: " + (current || (r.hidden ? "hidden" : "not set"))));
     const extra = roomSettingsText(r);
     if (extra) li.append(el("div", "check-id", "Also set: " + extra));
+    const area = (S.areas && S.areas.mapping ? S.areas.mapping[String(r.id)] : null) || r.area || null;
+    const areaRow = el("div", "row room-area");
+    const areaLabel = el("label", null, "Home Assistant area for " + name);
+    const areaSelect = el("select");
+    areaSelect.id = "area-" + r.id;
+    areaLabel.setAttribute("for", areaSelect.id);
+    areaSelect.dataset.areaRoom = String(r.id);
+    areaSelect.setAttribute("aria-label", "Home Assistant area for " + name);
+    const none = el("option", null, "None (use the robot room name)");
+    none.value = "";
+    areaSelect.append(none);
+    const known = (S.areas && S.areas.areas) || [];
+    for (const a of known) {
+      const opt = el("option", null, a.name);
+      opt.value = a.area_id;
+      areaSelect.append(opt);
+    }
+    if (area && area.area_id) {
+      if (!known.some(a => a.area_id === area.area_id)) {
+        const opt = el("option", null, String(area.name || area.area_id));
+        opt.value = area.area_id;
+        areaSelect.append(opt);
+      }
+      areaSelect.value = area.area_id;
+    }
+    areaSelect.disabled = !!r.hidden || S.roomsBusy || !!S.areasError;
+    areaRow.append(areaLabel, areaSelect);
+    li.append(areaRow);
     const row = el("div", "row");
     for (const [mode, label] of ROOM_ACTIONS) {
       const btn = el("button", null, label);
@@ -808,10 +849,38 @@ async function onRoomAction(event) {
   await setRoomAction(Number(btn.dataset.room), Number(btn.dataset.mode));
 }
 
+// Map one robot room to a Home Assistant area (or clear it with area_id: null).
+async function setRoomArea(room, areaId) {
+  if (S.roomsBusy) return;
+  const area = areaId ? ((S.areas && S.areas.areas) || []).find(a => a.area_id === areaId) : null;
+  const label = area ? String(area.name) : "None";
+  S.roomsBusy = true;
+  renderRooms();
+  say("rooms-msg", `Saving Home Assistant area for room ${room}: ${label}...`);
+  const res = await post("api/rooms/areas", {room, area_id: areaId || null});
+  S.roomsBusy = false;
+  if (res.status === 200 && res.data && res.data.ok) {
+    if (!S.areas) S.areas = {areas: [], mapping: {}};
+    S.areas.mapping = S.areas.mapping || {};
+    if (res.data.area) S.areas.mapping[String(room)] = res.data.area;
+    else delete S.areas.mapping[String(room)];
+  }
+  say("rooms-msg", res.status === 200 && res.data && res.data.ok
+    ? `Room ${room}: Home Assistant area set to ${label}.` : `Room ${room}: the area was not saved: ${why(res)}`);
+  await loadAreas();
+  renderRooms();
+}
+
+async function onRoomArea(event) {
+  const target = event && event.target;
+  if (!target || target.dataset.areaRoom === undefined) return;
+  await setRoomArea(Number(target.dataset.areaRoom), String(target.value || ""));
+}
+
 async function reloadRooms() {
   busy("btn-rooms-reload", true);
   say("rooms-msg", "Reading the rooms...");
-  await loadRooms();
+  await Promise.all([loadRooms(), loadAreas()]);
   renderRooms();
   say("rooms-msg", S.rooms ? (S.rooms.map ? "Rooms read." : "No map from the robot yet.") : `Could not read the rooms: HTTP ${S.roomsCode || "no answer"}.`);
   busy("btn-rooms-reload", false);
@@ -869,6 +938,10 @@ const CLICKS = {
   "rooms-actions": onRoomAction,
 };
 
+const CHANGES = {
+  "rooms-actions": onRoomArea,
+};
+
 const INPUTS = {
   "in-switch": gate, "in-rollback": gate, "in-new-pin": gate, "in-new-pin-again": gate, "in-pin-stored": gate,
   "in-pin-remove": gate, "in-pin-remove-ack": gate, "in-first-pin": gate, "in-first-pin-again": gate,
@@ -877,6 +950,7 @@ const INPUTS = {
 
 function wire() {
   for (const [id, fn] of Object.entries(CLICKS)) $(id).addEventListener("click", fn);
+  for (const [id, fn] of Object.entries(CHANGES)) $(id).addEventListener("change", fn);
   for (const [id, fn] of Object.entries(INPUTS)) $(id).addEventListener("input", fn);
 }
 

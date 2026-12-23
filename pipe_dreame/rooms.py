@@ -10,6 +10,16 @@ turned on when it is off), then the room clean goes out (4/1 piid 1 = 18, piid 1
 water, 1]]}, the same command as vacuum.send_command clean_segment). Without cleanset rows (a saved map may have
 none) the global cleaning mode (4.23 bits 0-1: 2 vacuum, 1 mop, 0 vacuum and mop) is set and the room clean is sent.
 The command topics are dynamic (`commands_for(ctx)`): discovery subscribes the topics of rooms that appear later.
+Presses set both the per-room action in customeClean (with customised cleaning 4.26 on) and the global cleaning mode
+4.23 to the same action, so a stale 4.26 read cannot leave the global mode different. Without cleanset rows the
+fallback turns customised cleaning 4.26 off and sets the global cleaning mode 4.23, because the robot ignores 4.23
+while 4.26 is on.
+
+Room names from Home Assistant areas: `GET /api/rooms/areas` lists Home Assistant's areas (`ha_areas()`, read
+through the Supervisor or ha_url) and the mapping stored in `/data/room_areas.json`; `POST /api/rooms/areas`
+{room: id, area_id: string | null} maps a robot room to a Home Assistant area or clears the mapping. The mapping
+only names the room action buttons (and is shown on the setup page): the buttons of a mapped room use the area's
+name instead of the robot room name.
 
 Source of truth: the map model in `ctx.map` (mapdata.Model of the live frame, set by slice W; None until then), else
 the selected saved map of upload /9 (`saved_model`, for the rooms, the order and whatever `cleanset` its tail carries;
@@ -82,6 +92,7 @@ from .store import _append_line
 log = logging.getLogger(__name__)
 
 JOURNAL = "room_edits.jsonl"
+ROOM_AREAS = "room_areas.json"  # {"<room id>": {"area_id": str, "name": str}}; names the room action buttons
 _now = time.monotonic
 CUSTOMISED_CLEANING = (4, 26)
 CLEANING_MODE = (4, 23)
@@ -154,23 +165,60 @@ def _one(key, kind, payload, before):
     return [(key, None, payload)], kind, payload, before
 
 
+def _areas_list(areas):
+    """Validated [{"area_id", "name"}] of the areas answer: only non-empty strings, names at most 128 chars."""
+    out = []
+    for a in areas if isinstance(areas, list) else ():
+        if not isinstance(a, dict):
+            continue
+        aid, name = a.get("area_id"), a.get("name")
+        if isinstance(aid, str) and 0 < len(aid) <= 128 and isinstance(name, str) and name.strip():
+            out.append({"area_id": aid, "name": name[:128]})
+    out.sort(key=lambda a: (a["name"].lower(), a["area_id"]))
+    return out
+
+
 class Rooms:
     name = "rooms"
     poll = (CUSTOMISED_CLEANING,)
     commands = {}
     send_commands = {}
 
-    def __init__(self, store, map_id=lambda: None, saved_model=lambda: None):
-        self.store, self.map_id, self.saved_model = store, map_id, saved_model
+    def __init__(self, store, map_id=lambda: None, saved_model=lambda: None, ha_areas=None):
+        self.store, self.map_id, self.saved_model, self.ha_areas = store, map_id, saved_model, ha_areas
         self._last = {}  # kind key -> (model value when sent, payload sent, _now() when sent), code-0 writes only
+        self._room_areas = self._load_room_areas()
         self._lock = asyncio.Lock()
         self.routes = {
             ("GET", "/api/rooms"): (self.on_get, "ha"),
+            ("GET", "/api/rooms/areas"): (self._areas_get, "ha"),
+            ("POST", "/api/rooms/areas"): (self._areas_post, "ha"),
             ("POST", "/api/rooms/settings"): (self._route(self._settings), "ha"),
             ("POST", "/api/rooms/order"): (self._route(self._order), "ha"),
             ("POST", "/api/rooms/order/clear"): (self._route(self._clear), "ha"),
             ("POST", "/api/rooms/floor"): (self._route(self._floor), "ha"),
         }
+
+    def _load_room_areas(self):
+        data = self.store.read_json(ROOM_AREAS)
+        out = {}
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if isinstance(k, str) and k.isdigit() and isinstance(v, dict):
+                    aid, name = v.get("area_id"), v.get("name")
+                    if isinstance(aid, str) and 0 < len(aid) <= 128 and isinstance(name, str) and name.strip():
+                        out[k] = {"area_id": aid, "name": name[:128]}
+        return out
+
+    def _save_room_areas(self):
+        self.store.write_atomic(ROOM_AREAS, json.dumps(self._room_areas, separators=(",", ":"),
+                                                       sort_keys=True).encode())
+
+    def _room_name(self, r):
+        """The display name of a room's action buttons: its mapped Home Assistant area name, else the robot name."""
+        mapped = self._room_areas.get(str(r["id"]))
+        return mapped["name"] if mapped else r["name"]
+
 
     # ---- room action buttons (provider seam: one per visible room and action) ----
 
@@ -183,7 +231,7 @@ class Rooms:
 
     def configs(self, ctx):
         m, _ = self._models(ctx) if ctx is not None else (None, None)
-        return [("button", suffix, {"name": f"{r['name']}: {ACTION_LABELS[mode]}", "icon": ACTION_ICONS[mode]})
+        return [("button", suffix, {"name": f"{self._room_name(r)}: {ACTION_LABELS[mode]}", "icon": ACTION_ICONS[mode]})
                 for suffix, r, mode in self._room_buttons(m)]
 
     def states(self, ctx):
@@ -208,8 +256,10 @@ class Rooms:
     async def clean_room(self, ctx, room, mode):
         """Start a room clean with one action: mode 0 vacuum, 1 mop, 2 vacuum and mop. With cleanset rows in the map
         model the room's mode is stored in customeClean first (6/2, as the app; customised cleaning 4.26 is turned
-        on when it is off), then the room clean goes out (4/1 mode 18). Without cleanset rows the global cleaning
-        mode (4.23 bits 0-1) is set instead. Returns True once the clean command was sent."""
+        on when it is off), the global mode 4.23 is set too (so a stale 4.26 reading cannot leave the robot on
+        another global mode), then the room clean goes out (4/1 mode 18). Without cleanset rows the robot's global
+        mode is used: customised cleaning 4.26 is turned off (the robot ignores 4.23 while it is on) and the global
+        cleaning mode 4.23 bits 0-1 is set. Returns True once the clean command was sent."""
         m, _ = self._models(ctx)
         r = m["rooms"].get(str(room)) if isinstance(m, dict) else None
         if r is None or r["hidden"] or mode not in GLOBAL_MODE:
@@ -221,24 +271,36 @@ class Rooms:
                 why = None
             except Refused as e:
                 edit, why = None, e.error
+            group = ctx.value(*CLEANING_MODE)
+            global_value = ((group & ~3) | GLOBAL_MODE[mode]) \
+                if type(group) is int and 0 <= group <= 0xFFFFFFFF else None
             if edit is not None:  # per-room settings: set the action, make sure 4.26 is on, then clean
                 if ctx.value(*CUSTOMISED_CLEANING) not in (1, True):
                     await ctx.call("set_properties", [{"siid": CUSTOMISED_CLEANING[0], "piid": CUSTOMISED_CLEANING[1],
                                                        "value": 1}], key=("room_action", "custom"))
                     log.info("room action: customised cleaning (4.26) turned on")
+                if global_value is not None:
+                    await ctx.call("set_properties", [{"siid": CLEANING_MODE[0], "piid": CLEANING_MODE[1],
+                                                       "value": global_value}], key=("room_action", "mode"))
                 overlays, kind, payload, before = edit
                 status, body = await self._send(ctx, m, overlays, kind, payload, before)
                 if status != 200:
                     log.info("room action %s/%s: the settings edit was refused (%s)", room, mode, body.get("error"))
                     return False
             else:  # no per-room settings: the global cleaning mode decides vacuum, mop or both
-                group = ctx.value(*CLEANING_MODE)
-                if type(group) is not int or not 0 <= group <= 0xFFFFFFFF:
+                if global_value is None:
                     log.info("room action %s/%s refused: %s, and cleaning mode 4.23 unknown", room, mode, why)
                     return False
+                # The robot ignores 4.23 while customised cleaning (4.26) is on, so turn it off before using the
+                # global mode (a no-op when it is already off).
+                was_on = ctx.value(*CUSTOMISED_CLEANING) in (1, True)
+                await ctx.call("set_properties", [{"siid": CUSTOMISED_CLEANING[0], "piid": CUSTOMISED_CLEANING[1],
+                                                   "value": 0}], key=("room_action", "custom_off"))
+                if was_on:
+                    log.info("room action %s/%s: customised cleaning (4.26) turned off: the room has no settings",
+                             room, mode)
                 await ctx.call("set_properties", [{"siid": CLEANING_MODE[0], "piid": CLEANING_MODE[1],
-                                                   "value": (group & ~3) | GLOBAL_MODE[mode]}],
-                               key=("room_action", "mode"))
+                                                   "value": global_value}], key=("room_action", "mode"))
             c = ctx.cache
             suction = ent.num(c, FAN)
             suction = suction if suction in range(4) else 1
@@ -429,6 +491,55 @@ class Rooms:
                 return status, answer, {}
         return handler
 
+    async def _areas_get(self, ctx, req, body):
+        """Home Assistant's areas and the room mapping. 200 with "error" when the HA API cannot be read, so the page
+        still shows the stored mapping and the robot room actions keep working."""
+        out = {"ok": True, "areas": [], "mapping": self._room_areas}
+        if self.ha_areas is None:
+            out["error"] = "Home Assistant areas are not available (no Home Assistant API token)"
+            return 200, out, {}
+        try:
+            out["areas"] = _areas_list(await self.ha_areas())
+        except Exception as e:  # the HA API is optional: a failure never breaks the page
+            out["error"] = f"Home Assistant areas could not be read ({type(e).__name__})"
+        return 200, out, {}
+
+    async def _areas_post(self, ctx, req, body):
+        """Map one robot room to a Home Assistant area (or clear it with area_id: null) in /data/room_areas.json."""
+        try:
+            _keys(body, {"room", "area_id"})
+            room, area_id = body["room"], body["area_id"]
+            if type(room) is not int:
+                raise Refused(400, "room must be an int")
+            if area_id is not None and not (isinstance(area_id, str) and 0 < len(area_id) <= 128):
+                raise Refused(400, "area_id must be a string or null")
+            m, _ = self._models(ctx)
+            if m is None:
+                raise Refused(409, "no map yet")
+            if str(room) not in m["rooms"]:
+                raise Refused(404, "unknown room")
+            if area_id is None:
+                value = None
+            elif self.ha_areas is None:
+                raise Refused(503, "Home Assistant areas are not available (no Home Assistant API token)")
+            else:
+                try:
+                    areas = _areas_list(await self.ha_areas())
+                except Exception as e:
+                    raise Refused(502, f"Home Assistant areas could not be read ({type(e).__name__})") from None
+                value = next((a for a in areas if a["area_id"] == area_id), None)
+                if value is None:
+                    raise Refused(404, "unknown Home Assistant area")
+            if value is None:
+                self._room_areas.pop(str(room), None)
+            else:
+                self._room_areas[str(room)] = value
+            self._save_room_areas()
+            log.info("room area mapping saved: room %s, %s", room, "assigned" if value else "cleared")
+            return 200, {"ok": True, "room": room, "area": value, "mapping": self._room_areas}, {}
+        except Refused as e:
+            return e.status, {"ok": False, "error": e.error}, {}
+
     async def on_get(self, ctx, req, body):
         custom = ctx.value(*CUSTOMISED_CLEANING)
         m, source = self._models(ctx)
@@ -458,5 +569,6 @@ class Rooms:
                 "route": None if packed is None else packed & 15,
                 "mop_water": None if packed is None else packed >> 4 & 15,
                 "mop_effect": None if packed is None else packed >> 8 & 3, "mop_temp": row[6],
-                "material": floor.get("material"), "direction": floor.get("direction")})
+                "material": floor.get("material"), "direction": floor.get("direction"),
+                "area": self._room_areas.get(str(r["id"]))})
         return 200, out, {}

@@ -57,11 +57,35 @@ def ha_token():
         return _direct_token
     token = os.environ.get("SUPERVISOR_TOKEN", "")
     return token if TOKEN.fullmatch(token) else None
+
+
+async def ha_areas():
+    """Home Assistant's areas (GET /api/areas through the Supervisor or ha_url): [{"area_id", "name"}], sorted by
+    name. Raises OSError, ValueError or TimeoutError; never logs the token or the area names."""
+    token = ha_token()
+    if token is None:
+        raise PermissionError("no Home Assistant API token")
+    status, data = await asyncio.wait_for(
+        fetch("GET", HA + "/api/areas", headers={"Authorization": f"Bearer {token}"}), AREAS_TIMEOUT)
+    if status != 200:
+        raise ValueError(f"Home Assistant answered HTTP {status}")
+    areas = json.loads(data)
+    if not isinstance(areas, list):
+        raise ValueError("Home Assistant gave no area list")
+    out = []
+    for item in areas:
+        if not isinstance(item, dict):
+            continue
+        aid, name = item.get("area_id"), item.get("name")
+        if isinstance(aid, str) and 0 < len(aid) <= 128 and isinstance(name, str) and name.strip():
+            out.append({"area_id": aid, "name": name[:128]})
+    return sorted(out, key=lambda a: (a["name"].lower(), a["area_id"]))
 MESSAGE_MAX = 1000
 BODY_MAX = 10 * 1024 * 1024  # §2.7: ffmpeg input cap; also caps every response this client reads
 HA_TIMEOUT = 120.0  # §6.4, each HA request
 HUB_TIMEOUT = 200.0  # §6.4
 CONNECT_TIMEOUT = 5.0  # §6.4 hub; inferred: the same for the Supervisor
+AREAS_TIMEOUT = 10.0  # GET /api/areas for the room-to-area mapping on the setup page
 FFMPEG_TIMEOUT = 60.0  # §2.7
 PCM_MAX_SECONDS = 30  # to_pcm reads at most this much of the recording (SECONDS_MAX is 15)
 TOTAL = 190.0  # §6.6: the consumer gives up at 200 s

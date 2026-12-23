@@ -257,8 +257,9 @@
      actions and settings already stored on the robot. A button press sends the new action to the robot (map edit
      6/2, <code>customeClean</code>); the robot uses it while customised cleaning is on. The rooms come from the
      robot's live map; while there is none yet, the saved map from the robot is used (it may not carry the per-room
-     settings: then "Ask the robot for its map" or a short clean brings them). The map editor's Rooms section has
-     the remaining per-room settings and the undo.</p>
+     settings: then "Ask the robot for its map" or a short clean brings them). Each room can also be linked to one
+     of the areas configured in Home Assistant: the room's action buttons then carry the area's name. The map
+     editor's Rooms section has the remaining per-room settings and the undo.</p>
   <div class="row">
     <button type="button" id="btn-rooms-reload">Read the rooms again</button>
     <button type="button" id="btn-rooms-request">Ask the robot for its map</button>

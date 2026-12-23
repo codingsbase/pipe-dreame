@@ -34,7 +34,7 @@ The protocol code is the upstream code. Upstream was developed and tested on a M
 
 ## Highlights
 
-- **Cleaning:** rooms (also by Home Assistant area with `vacuum.clean_area`, from Home Assistant 2026.5), zones, go to point, spot clean, suction and mop modes, CleanGenius, shortcuts and schedules.
+- **Cleaning:** rooms (also by Home Assistant area with `vacuum.clean_area`, from Home Assistant 2026.5), zones, go to point, spot clean, suction and mop modes, CleanGenius, shortcuts and schedules. Per-room Vacuum / Mop / Both buttons for dashboards, optionally named after the rooms configured in Home Assistant (map them in setup step 7).
 - **Map editing with a safety net:** no-go zones, walls, thresholds, carpets, furniture, room types, merge and split. The add-on backs up the map before every edit, and the restore was proven byte for byte on the robot.
 - **Station:** mop washing and drying, auto-empty, dust bag drying, detergent settings.
 - **Camera:** real-time video (864x480, 15 fps) through a peer-to-peer client written in plain Python, near-live clips, remote driving, camera patrols.

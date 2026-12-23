@@ -500,14 +500,42 @@ def test_room_button_without_room_settings_sets_the_global_mode(tmp_path):
     ctx = FakeCtx()
     ctx.map = None
     ctx.values[(4, 23)] = 0x030000  # mode bits 0 (sweeping and mopping), the other bytes kept
-    assert run(p.clean_room(ctx, 1, 0)) is True  # vacuum -> 4.23 bits 2
-    assert ctx.calls[0] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030002}])
-    assert ctx.calls[1][1]["in"][0] == {"piid": 1, "value": 18}
+    assert run(p.clean_room(ctx, 1, 0)) is True  # vacuum -> 4.26 off, 4.23 bits 2
+    assert ctx.calls[0] == ("set_properties", [{"siid": 4, "piid": 26, "value": 0}])
+    assert ctx.calls[1] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030002}])
+    assert ctx.calls[2][1]["in"][0] == {"piid": 1, "value": 18}
     assert journal(tmp_path) == []  # no map edit: nothing to undo
     assert run(p.clean_room(ctx, 1, 1)) is True  # mop -> bits 1
-    assert ctx.calls[2] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030001}])
+    assert ctx.calls[3] == ("set_properties", [{"siid": 4, "piid": 26, "value": 0}])
+    assert ctx.calls[4] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030001}])
     assert run(p.clean_room(ctx, 1, 2)) is True  # both -> bits 0
-    assert ctx.calls[4] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030000}])
+    assert ctx.calls[7] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030000}])
+    ctx2 = FakeCtx(custom=0)
+    ctx2.map = None
+    ctx2.values[(4, 23)] = 0x030000
+    assert run(p.clean_room(ctx2, 1, 0)) is True  # 4.26 already off: still cleared before the global mode
+    assert ctx2.calls[0] == ("set_properties", [{"siid": 4, "piid": 26, "value": 0}])
+    assert ctx2.calls[1] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030002}])
+
+
+def test_room_button_per_room_sets_the_global_mode_too(prov):
+    """With cleanset rows the room's mode goes into customeClean; the global mode is set to the same action so a
+    stale 4.26 reading (robot off, cache on, or the reverse) cannot leave the robot on another mode."""
+    ctx = FakeCtx()
+    ctx.values[(4, 23)] = 0x030001  # previously mopping
+    press(prov, ctx, 1, "vacuum")
+    assert ctx.calls[0] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030002}])
+    assert ctx.sent(1) == {"customeClean": [[1, 1, 16, 1, 0, 33], ROWS[1], ROWS[2]]}
+    assert ctx.calls[2][1]["in"] == [{"piid": 1, "value": 18},
+                                     {"piid": 10, "value": '{"selects":[[1,1,1,2,1]]}'}]
+    prov._last.clear()  # the robot uploaded the map: no overlay left
+    ctx = FakeCtx(custom=0)
+    ctx.values[(4, 23)] = 0x030000
+    press(prov, ctx, 2, "vacuum")
+    assert ctx.calls[0] == ("set_properties", [{"siid": 4, "piid": 26, "value": 1}])
+    assert ctx.calls[1] == ("set_properties", [{"siid": 4, "piid": 23, "value": 0x030002}])
+    assert ctx.sent(2) == {"customeClean": [ROWS[0], [2, 2, 5, 2, 0, 7], ROWS[2]]}
+    assert ctx.calls[3][1]["in"][0] == {"piid": 1, "value": 18}
 
 
 def test_room_button_without_cleanset_and_bad_input_refuses(tmp_path):
@@ -589,3 +617,100 @@ def test_refused_edit_is_502_and_not_recorded(prov, tmp_path):
     ctx.call = refuse
     status, body, _ = do(prov, ctx, "/api/rooms/settings", {"room": 1, "suction": 0})
     assert status == 502 and body["ok"] is False and journal(tmp_path) == []
+
+
+# ---------- Home Assistant area mapping for room action buttons ----------
+
+AREAS = [{"area_id": "kitchen", "name": "Kitchen"}, {"area_id": "living", "name": "Living Room"},
+         {"area_id": "", "name": "bad"}, {"area_id": "x" * 129, "name": "too long"}, {"name": "no id"}]
+
+
+def area_get(p, ctx):
+    return run(handler(p, "GET", "/api/rooms/areas")(ctx, SimpleNamespace(query={}), None))
+
+
+def area_post(p, ctx, body):
+    return do(p, ctx, "/api/rooms/areas", body)
+
+
+def test_ha_areas_list_and_mapping_name_the_room_buttons(tmp_path):
+    async def fetch():
+        return list(AREAS)
+    p = rooms.Rooms(Store(tmp_path), ha_areas=fetch)
+    ctx = FakeCtx()
+    status, body, _ = area_get(p, ctx)
+    assert status == 200 and body["ok"] and body["mapping"] == {} and "error" not in body
+    assert body["areas"] == [{"area_id": "kitchen", "name": "Kitchen"},
+                             {"area_id": "living", "name": "Living Room"}]
+    status, body, _ = area_post(p, ctx, {"room": 1, "area_id": "kitchen"})
+    assert status == 200 and body["area"] == {"area_id": "kitchen", "name": "Kitchen"}
+    assert body["mapping"] == {"1": {"area_id": "kitchen", "name": "Kitchen"}}
+    stored = json.loads((tmp_path / rooms.ROOM_AREAS).read_text())
+    assert stored == {"1": {"area_id": "kitchen", "name": "Kitchen"}}
+    # the room action buttons use the mapped area's name; unmapped rooms keep the robot's room name
+    names = {s: cfg["name"] for _, s, cfg in p.configs(ctx)}
+    assert names["room_1_vacuum"] == "Kitchen: Vacuum" and names["room_1_mop"] == "Kitchen: Mop"
+    assert names["room_1_both"] == "Kitchen: Vacuum and mop"
+    assert names["room_2_vacuum"] == "Primary Bedroom: Vacuum"
+    # GET /api/rooms includes the mapping and persists across restarts
+    room = run(handler(p, "GET", "/api/rooms")(ctx, SimpleNamespace(query={}), None))[1]["rooms"][0]
+    assert room["area"] == {"area_id": "kitchen", "name": "Kitchen"}
+    p2 = rooms.Rooms(Store(tmp_path), ha_areas=fetch)
+    names = {s: cfg["name"] for _, s, cfg in p2.configs(ctx)}
+    assert names["room_1_vacuum"] == "Kitchen: Vacuum"
+    # clear the mapping with area_id null
+    status, body, _ = area_post(p2, ctx, {"room": 1, "area_id": None})
+    assert status == 200 and body["area"] is None and "error" not in body and body["mapping"] == {}
+    assert json.loads((tmp_path / rooms.ROOM_AREAS).read_text()) == {}
+    names = {s: cfg["name"] for _, s, cfg in p2.configs(ctx)}
+    assert names["room_1_vacuum"] == "Living Room: Vacuum"
+
+
+def test_ha_areas_unreadable_or_missing_token(tmp_path):
+    async def fail():
+        raise ConnectionRefusedError("no HA")
+    p = rooms.Rooms(Store(tmp_path), ha_areas=fail)
+    ctx = FakeCtx()
+    status, body, _ = area_get(p, ctx)
+    assert status == 200 and body["ok"] and body["areas"] == [] and body["mapping"] == {}
+    assert "could not be read" in body["error"] and "ConnectionRefusedError" in body["error"]
+    assert area_post(p, ctx, {"room": 1, "area_id": "kitchen"})[0] == 502
+    assert not (tmp_path / rooms.ROOM_AREAS).exists()
+    p2 = rooms.Rooms(Store(tmp_path))
+    status, body, _ = area_get(p2, ctx)
+    assert status == 200 and "not available" in body["error"]
+    assert area_post(p2, ctx, {"room": 1, "area_id": "kitchen"})[0] == 503
+    assert area_post(p2, ctx, {"room": 1, "area_id": None})[0] == 200  # clearing needs no HA lookup
+
+
+@pytest.mark.parametrize("body, status", [
+    ({"room": 1}, 400), ({"area_id": None}, 400), ({"room": 1, "area_id": None, "x": 1}, 400),
+    ({"room": "1", "area_id": "kitchen"}, 400), ({"room": True, "area_id": "kitchen"}, 400),
+    ({"room": 1, "area_id": 2}, 400), ({"room": 1, "area_id": ""}, 400),
+    ({"room": 1, "area_id": "x" * 129}, 400), ({"room": 9, "area_id": "kitchen"}, 404),
+    ({"room": 1, "area_id": "garage"}, 404),
+])
+def test_ha_area_mapping_refuses_bad_bodies(tmp_path, body, status):
+    async def fetch():
+        return [{"area_id": "kitchen", "name": "Kitchen"}]
+    p = rooms.Rooms(Store(tmp_path), ha_areas=fetch)
+    ctx = FakeCtx()
+    assert area_post(p, ctx, body)[0] == status
+    assert not (tmp_path / rooms.ROOM_AREAS).exists()
+
+
+def test_ha_area_mapping_needs_a_map_and_ignores_a_bad_file(tmp_path):
+    async def fetch():
+        return [{"area_id": "kitchen", "name": "Kitchen"}]
+    (tmp_path / rooms.ROOM_AREAS).write_text("{not json")
+    p = rooms.Rooms(Store(tmp_path), ha_areas=fetch)
+    ctx = FakeCtx()
+    ctx.map = None
+    assert area_post(p, ctx, {"room": 1, "area_id": "kitchen"})[0] == 409
+    status, body, _ = area_get(p, ctx)
+    assert status == 200 and body["mapping"] == {}
+    # an unreadable existing file is replaced atomically by a valid save
+    ctx.map = model()
+    status, body, _ = area_post(p, ctx, {"room": 1, "area_id": "kitchen"})
+    assert status == 200 and json.loads((tmp_path / rooms.ROOM_AREAS).read_text()) == {
+        "1": {"area_id": "kitchen", "name": "Kitchen"}}

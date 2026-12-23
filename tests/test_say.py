@@ -504,6 +504,39 @@ def test_fetch_bodies_and_no_redirect(answer, expected):
     run(go())
 
 
+def test_ha_areas_parses_filters_and_sends_the_token(monkeypatch):
+    seen = []
+
+    async def fake_fetch(method, url, body=b"", headers=None):
+        seen.append((method, url, headers))
+        return 200, json.dumps([
+            {"area_id": "living", "name": "Living Room"}, {"area_id": "kitchen", "name": "Kitchen"},
+            {"area_id": "", "name": "bad"}, {"area_id": "x", "name": " "}, {"name": "no id"}, 7]).encode()
+
+    monkeypatch.setattr(say, "fetch", fake_fetch)
+    monkeypatch.setattr(say, "ha_token", lambda: "token-placeholder")
+    areas = asyncio.run(say.ha_areas())
+    assert seen == [("GET", say.HA + "/api/areas", {"Authorization": "Bearer token-placeholder"})]
+    assert areas == [{"area_id": "kitchen", "name": "Kitchen"}, {"area_id": "living", "name": "Living Room"}]
+
+    async def no_token():
+        monkeypatch.setattr(say, "ha_token", lambda: None)
+        with pytest.raises(PermissionError):
+            await say.ha_areas()
+    asyncio.run(no_token())
+
+
+@pytest.mark.parametrize("answer", [
+    (500, b"no"), (200, b"{}"), (200, b"not json")])
+def test_ha_areas_refuses_bad_answers(monkeypatch, answer):
+    async def fake_fetch(method, url, body=b"", headers=None):
+        return answer
+    monkeypatch.setattr(say, "fetch", fake_fetch)
+    monkeypatch.setattr(say, "ha_token", lambda: "token-placeholder")
+    with pytest.raises(ValueError):
+        asyncio.run(say.ha_areas())
+
+
 @pytest.mark.parametrize("answer", [
     b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n",
     b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nB\r\n",

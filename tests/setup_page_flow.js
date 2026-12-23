@@ -30,6 +30,9 @@ const document = {
 
 const state = { boot: "boot-1", phase: "loaded", robotOk: true, downProbes: 0, lastSettings: null, infoDns: false,
                 lastRoomSettings: null, roomsMode: "live", customizedOff: false, lastCommand: null,
+                lastRoomArea: null,
+                areas: [{ area_id: "kitchen", name: "Kitchen" }, { area_id: "hall", name: "Hallway" }],
+                areaMapping: {},
                 settings: { advertise_host: "192.0.2.10", device_ip: "", dns: "off", hub: false, camera_pin_set: true,
                             source: {} },
                 rooms: [
@@ -100,6 +103,19 @@ async function fetchMock(path, opts) {
     return ok({ map: true, source: state.roomsMode, pending: [], customized_cleaning: custom,
                 order_form: "cleanOrder", order: [3, 4], rooms: state.rooms, unpinned: [] });
   }
+  if (path === "api/rooms/areas") {
+    if (opts.method === "POST") {
+      state.lastRoomArea = JSON.parse(opts.body);
+      if (state.lastRoomArea.area_id) {
+        const area = state.areas.find(a => a.area_id === state.lastRoomArea.area_id);
+        state.areaMapping[String(state.lastRoomArea.room)] = area;
+        return ok({ ok: true, room: state.lastRoomArea.room, area, mapping: state.areaMapping });
+      }
+      delete state.areaMapping[String(state.lastRoomArea.room)];
+      return ok({ ok: true, room: state.lastRoomArea.room, area: null, mapping: state.areaMapping });
+    }
+    return ok({ ok: true, areas: state.areas, mapping: state.areaMapping });
+  }
   if (path === "api/command") {
     state.lastCommand = JSON.parse(opts.body);
     const set = state.lastCommand && state.lastCommand.set;
@@ -146,6 +162,14 @@ vm.runInContext(JS, ctx);
   await el("rooms-actions").listeners.click[0]({ target: rowButtons(0)[0] });  // Vacuum for Kitchen (was Vacuum and mop)
   out.roomAction = { posted: state.lastRoomSettings, msg: el("rooms-msg").textContent, current: currentTexts(),
                      pressed: roomRows().map((li, i) => pressed(i)) };
+  // map a robot room to a Home Assistant area (the area select in the room row)
+  const areaSelect = (i) => roomRows()[i].children[roomRows()[i].children.length - 2].children[1];
+  out.roomAreas = { options: areaSelect(0).children.map(o => [o.value, o.textContent]),
+                    before: areaSelect(0).value };
+  areaSelect(0).value = "kitchen";
+  await el("rooms-actions").listeners.change[0]({ target: areaSelect(0) });
+  out.roomArea = { posted: state.lastRoomArea, msg: el("rooms-msg").textContent, value: areaSelect(0).value,
+                   mapping: state.areaMapping };
   // saved map only (no live frame yet), no map at all, and "Ask the robot for its map" (6/1 through api/map/request)
   state.roomsMode = "saved";
   await el("btn-rooms-reload").listeners.click[0]();

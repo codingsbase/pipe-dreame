@@ -38,7 +38,7 @@ def onboard_routes(tmp_path):
 
 def rooms_routes(tmp_path):
     """The rooms provider routes (peer class "ha", so the ingress page may call them): step 7 reads the robot's
-    per-room actions and sets them through the existing rooms routes."""
+    per-room actions, sets them and maps rooms to Home Assistant areas through the rooms routes."""
     return set(rooms.Rooms(Store(tmp_path)).routes)
 
 
@@ -265,6 +265,8 @@ def test_room_actions_are_on_the_page():
     assert 'id="rooms-note"' in HTML and "7. Room actions" in HTML and 'id="btn-rooms-request"' in HTML
     assert 'id="btn-rooms-custom" hidden' in HTML  # shown only while customized cleaning (4.26) is off
     assert 'get("api/rooms")' in JS and 'post("api/rooms/settings", {room, mode})' in JS
+    assert 'get("api/rooms/areas")' in JS and 'post("api/rooms/areas", {room, area_id: areaId || null})' in JS
+    assert "Home Assistant area for " in JS and "areas configured in Home Assistant" in HTML
     assert 'post("api/map/request", {})' in JS  # "Ask the robot for its map" (6/1)
     assert 'post("api/command", {set: {siid: 4, piid: 26, value: 1}})' in JS  # "Turn customized cleaning on"
     assert '"rooms-actions": onRoomAction' in JS and '"btn-rooms-reload": reloadRooms' in JS
@@ -308,6 +310,12 @@ def test_page_rechecks_after_restart_and_opens_the_switch_while_the_robot_is_sti
         "posted": {"room": 3, "mode": 0}, "msg": "Kitchen: Vacuum sent.",
         "current": ["Action on the robot: Vacuum", "Action on the robot: Vacuum"],
         "pressed": [["true", "false", "false"], ["true", "false", "false"]]}
+    # step 7: mapping a robot room to a Home Assistant area (the areas come from GET /api/rooms/areas)
+    assert out["roomAreas"] == {"options": [["", "None (use the robot room name)"], ["kitchen", "Kitchen"],
+                                            ["hall", "Hallway"]], "before": ""}
+    assert out["roomArea"] == {"posted": {"room": 3, "area_id": "kitchen"},
+                               "msg": "Room 3: Home Assistant area set to Kitchen.",
+                               "value": "kitchen", "mapping": {"3": {"area_id": "kitchen", "name": "Kitchen"}}}
     # no live frame yet: the saved map is used and the note says so; with no map at all the note names the button
     assert out["roomsSaved"] == {
         "note": "Rooms from the saved map (no live frame yet). The robot sends its live map, with the per-room "
